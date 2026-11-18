@@ -1,0 +1,57 @@
+import 'package:go_router/go_router.dart';
+
+import '../features/auth/auth_screen.dart';
+import '../features/auth/splash_lock_screen.dart';
+import '../features/auth/welcome_screen.dart';
+import '../features/chat/chat_screen.dart';
+import '../features/connect/connect_screen.dart';
+import '../features/conversations/conversations_screen.dart';
+import '../features/profile/profile_screen.dart';
+import '../features/protection/protection_center_screen.dart';
+import '../features/rules/rules_panel_screen.dart';
+import '../features/safety/safety_code_screen.dart';
+import 'main_shell.dart';
+
+/// All routes of the app. Owner: Hassam.
+/// Each screen file belongs to Abdullah or Fawad (see README).
+final GoRouter appRouter = GoRouter(
+  initialLocation: '/',
+  routes: [
+    GoRoute(path: '/', builder: (context, state) => const SplashLockScreen()),
+    GoRoute(path: '/welcome', builder: (context, state) => const WelcomeScreen()),
+    GoRoute(path: '/auth', builder: (context, state) => const AuthScreen()),
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) =>
+          MainShell(navigationShell: navigationShell),
+      branches: [
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: '/chats',
+            builder: (context, state) => const ConversationsScreen(),
+          ),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: '/connect',
+            builder: (context, state) => const ConnectScreen(),
+          ),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: '/protection',
+            builder: (context, state) => const ProtectionCenterScreen(),
+          ),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: '/profile',
+            builder: (context, state) => const ProfileScreen(),
+          ),
+        ]),
+      ],
+    ),
+    GoRoute(path: '/chat', builder: (context, state) => const ChatScreen()),
+    GoRoute(path: '/rules', builder: (context, state) => const RulesPanelScreen()),
+    GoRoute(path: '/safety', builder: (context, state) => const SafetyCodeScreen()),
+  ],
+);
