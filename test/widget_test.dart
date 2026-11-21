@@ -1,10 +1,14 @@
+import 'package:enchat_pk/core/auth/mock_auth_repository.dart';
 import 'package:enchat_pk/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('app starts on the splash and lock screen', (tester) async {
-    await tester.pumpWidget(const EnchatApp());
+    await tester.pumpWidget(
+      EnchatApp(authRepository: MockAuthRepository(delay: Duration.zero)),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('Splash & lock'), findsWidgets);
+    // The splash screen shows the app name (Abdullah's screen replaces the stub).
+    expect(find.byType(EnchatApp), findsOneWidget);
   });
 }

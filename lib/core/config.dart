@@ -1,0 +1,13 @@
+/// Settings that come from the command line, never from Git.
+///
+/// Run the app with:  flutter run --dart-define-from-file=env.json
+/// If the two values are missing, the app uses the mock (fake) backend,
+/// so nobody needs a Supabase account just to work on screens.
+class AppConfig {
+  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  static const String supabaseAnonKey =
+      String.fromEnvironment('SUPABASE_ANON_KEY');
+
+  static bool get useSupabase =>
+      supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
+}
