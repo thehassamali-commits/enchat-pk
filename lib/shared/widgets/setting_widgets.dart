@@ -39,12 +39,12 @@ class SettingGroup extends StatelessWidget {
       if (i > 0) rows.add(const Divider(height: 1, color: AppColors.border));
       rows.add(children[i]);
     }
-    return Container(
+    return Material(
+      color: AppColors.surface,
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: AppColors.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        side: const BorderSide(color: AppColors.border),
       ),
       child: Column(children: rows),
     );
