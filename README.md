@@ -26,8 +26,8 @@ Safety code, Protection Center, Profile and sessions.
 | Chunk | Dates | Goal | Status |
 | --- | --- | --- | --- |
 | Setup | Nov 12-18 | Plan, Figma, Git, Flutter skeleton, CI | Done |
-| 1 | Nov 21-23 | Shared widgets, sign-in UI, Protection Center and Profile UI, Supabase start | In progress |
-| 2 | Nov 24-26 | Conversations, Connect, Chat UI; Rules panel and Safety code UI; database for connections and messages | Planned |
+| 1 | Nov 21-23 | Shared widgets, sign-in UI, Protection Center and Profile UI, Supabase start | Done |
+| 2 | Nov 24-26 | Conversations, Connect, Chat UI; Rules panel and Safety code UI; database for connections and messages | Done |
 | 3 | Nov 27-Dec 1 | Real messaging, QR connect, saved settings | Planned |
 | 4 | Dec 2-6 | End-to-end encryption and message rules | Planned |
 | 5 | Dec 7-11 | Real protections: screenshot block, app lock, panic PIN | Planned |
