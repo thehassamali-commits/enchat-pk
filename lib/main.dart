@@ -7,6 +7,8 @@ import 'app/theme.dart';
 import 'core/auth/auth_repository.dart';
 import 'core/auth/mock_auth_repository.dart';
 import 'core/auth/supabase_auth_repository.dart';
+import 'core/chat/chat_repository.dart';
+import 'core/chat/mock_chat_repository.dart';
 import 'core/config.dart';
 import 'features/protection/protection_settings.dart';
 
@@ -24,20 +26,27 @@ Future<void> main() async {
     authRepository = MockAuthRepository();
   }
 
+  // Chats use demo data until chunk 3 connects them to Supabase.
   runApp(EnchatApp(authRepository: authRepository));
 }
 
 /// Root widget of enchat.pk. Owner: Hassam.
 class EnchatApp extends StatelessWidget {
-  const EnchatApp({super.key, required this.authRepository});
+  EnchatApp({
+    super.key,
+    required this.authRepository,
+    ChatRepository? chatRepository,
+  }) : chatRepository = chatRepository ?? MockChatRepository();
 
   final AuthRepository authRepository;
+  final ChatRepository chatRepository;
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
         Provider<AuthRepository>.value(value: authRepository),
+        Provider<ChatRepository>.value(value: chatRepository),
         ChangeNotifierProvider<ProtectionSettings>(
           create: (_) => ProtectionSettings(),
         ),
