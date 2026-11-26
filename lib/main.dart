@@ -19,7 +19,7 @@ Future<void> main() async {
   if (AppConfig.useSupabase) {
     await Supabase.initialize(
       url: AppConfig.supabaseUrl,
-      anonKey: AppConfig.supabaseAnonKey,
+      publishableKey: AppConfig.supabaseAnonKey,
     );
     authRepository = SupabaseAuthRepository(Supabase.instance.client);
   } else {
