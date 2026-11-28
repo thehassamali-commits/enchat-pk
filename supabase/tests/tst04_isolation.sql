@@ -17,6 +17,7 @@ declare
   conn  uuid;
   n     integer;
   hit   boolean;
+  code  text;
 begin
   -- ---- setup, as the database owner: three people (handles via trigger)
   insert into auth.users (id, email, raw_user_meta_data) values
@@ -24,35 +25,41 @@ begin
     (bob,   'bob@test.local',   '{"handle":"t_bob"}'),
     (carol, 'carol@test.local', '{"handle":"t_carol"}');
 
-  -- ---- Alice connects with Bob and writes two messages
+  -- ---- Bob shows a connect code, Alice redeems it (meet to connect)
+  perform set_config('request.jwt.claims', json_build_object('sub', bob)::text, true);
+  execute 'set local role authenticated';
+  code := public.create_connect_code();
+
+  execute 'reset role';
   perform set_config('request.jwt.claims', json_build_object('sub', alice)::text, true);
   execute 'set local role authenticated';
-
-  conn := public.connect_with_handle('t_bob');
+  conn := public.redeem_connect_code(code);
   insert into public.messages (connection_id, sender_id, body)
     values (conn, alice, 'hello bob');
   insert into public.messages (connection_id, sender_id, body, sealed_until)
     values (conn, alice, 'sealed for tomorrow', now() + interval '1 day');
-  raise notice 'PASS 1: Alice can connect with Bob and send messages';
+  raise notice 'PASS 1: Alice can connect with Bob (by his code) and send messages';
 
-  -- connecting twice gives the same connection (no duplicates)
-  if public.connect_with_handle('t_bob') <> conn then
-    raise exception 'FAIL 2: second connect made a different connection';
-  end if;
-  raise notice 'PASS 2: connecting twice gives the same connection';
-
-  -- Alice cannot connect with herself or with a missing person
+  -- the same code cannot be used a second time
   begin
-    perform public.connect_with_handle('t_alice');
-    raise exception 'FAIL 3: connected with herself';
-  exception when sqlstate '22023' then null;
-  end;
-  begin
-    perform public.connect_with_handle('nobody_here');
-    raise exception 'FAIL 3b: connected with a missing person';
+    perform public.redeem_connect_code(code);
+    raise exception 'FAIL 2: a used code worked twice';
   exception when sqlstate 'P0002' then null;
   end;
-  raise notice 'PASS 3: cannot connect with yourself or a missing person';
+  raise notice 'PASS 2: a code works only once';
+
+  -- Alice cannot connect with a made-up code, and the old handle door is shut
+  begin
+    perform public.redeem_connect_code('NOTACODE00');
+    raise exception 'FAIL 3: a made-up code worked';
+  exception when sqlstate 'P0002' then null;
+  end;
+  begin
+    perform public.connect_with_handle('t_carol');
+    raise exception 'FAIL 3b: connect by handle still works';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'PASS 3: made-up codes and connect-by-handle are refused';
 
   -- Alice sees both of her own messages (sender sees own sealed message)
   select count(*) into n from public.messages;
