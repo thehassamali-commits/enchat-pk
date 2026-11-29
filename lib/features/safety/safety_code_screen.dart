@@ -1,7 +1,9 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../app/theme.dart';
+import '../../core/verified_contacts.dart';
 import '../../shared/widgets/app_buttons.dart';
 import '../../shared/widgets/setting_widgets.dart';
 import 'safety_code.dart';
@@ -33,6 +35,23 @@ class _SafetyCodeScreenState extends State<SafetyCodeScreen> {
     if (_ready) return;
     _ready = true;
     _handle = widget.handle ?? _fromRouter() ?? 'friend';
+    // Remembered from last time? Then start as Verified.
+    if (_contacts()?.isVerified(_handle) ?? false) _check = _Check.matches;
+  }
+
+  /// The saved list of verified friends, or null when the screen is shown
+  /// without it (for example in a test).
+  VerifiedContacts? _contacts() {
+    try {
+      return context.read<VerifiedContacts>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _mark(_Check result) {
+    setState(() => _check = result);
+    _contacts()?.setVerified(_handle, result == _Check.matches);
   }
 
   String? _fromRouter() {
@@ -114,12 +133,12 @@ class _SafetyCodeScreenState extends State<SafetyCodeScreen> {
           const SizedBox(height: 16),
           PrimaryButton(
             label: 'Codes match, mark as verified',
-            onPressed: () => setState(() => _check = _Check.matches),
+            onPressed: () => _mark(_Check.matches),
           ),
           const SizedBox(height: 10),
           DangerButton(
             label: 'Codes do not match',
-            onPressed: () => setState(() => _check = _Check.mismatch),
+            onPressed: () => _mark(_Check.mismatch),
           ),
         ],
       ),
