@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -11,7 +13,13 @@ import '../../shared/state_views.dart';
 
 /// Screen 4: the Chats list. Owner: Abdullah.
 class ConversationsScreen extends StatefulWidget {
-  const ConversationsScreen({super.key});
+  const ConversationsScreen({
+    super.key,
+    this.pollInterval = const Duration(seconds: 8),
+  });
+
+  /// How often the list refreshes by itself (new chats, new messages).
+  final Duration pollInterval;
 
   @override
   State<ConversationsScreen> createState() => _ConversationsScreenState();
@@ -19,15 +27,26 @@ class ConversationsScreen extends StatefulWidget {
 
 class _ConversationsScreenState extends State<ConversationsScreen> {
   UiState<List<Conversation>> _state = const UiLoading();
+  Timer? _poll;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _poll = Timer.periodic(
+      widget.pollInterval,
+      (_) => _load(showSpinner: false, quiet: true),
+    );
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
   }
 
   /// Asks the repository for the chats and picks the right state to show.
-  Future<void> _load({bool showSpinner = true}) async {
+  Future<void> _load({bool showSpinner = true, bool quiet = false}) async {
     final repo = context.read<ChatRepository>();
     if (showSpinner && _state is! UiLoading) {
       setState(() => _state = const UiLoading());
@@ -39,7 +58,8 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         _state = chats.isEmpty ? const UiEmpty() : UiContent(chats);
       });
     } on ChatFailure catch (e) {
-      if (!mounted) return;
+      // A quiet (automatic) refresh keeps the old list instead of an error.
+      if (!mounted || quiet) return;
       setState(() => _state = UiError(e.message));
     }
   }

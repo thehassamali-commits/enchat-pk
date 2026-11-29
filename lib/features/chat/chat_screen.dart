@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -17,9 +19,16 @@ import 'message_bubble.dart';
 /// The chat to show comes from the Chats list through the router
 /// (`context.push('/chat', extra: chat)`). Tests pass it in directly.
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key, this.conversation});
+  const ChatScreen({
+    super.key,
+    this.conversation,
+    this.pollInterval = const Duration(seconds: 5),
+  });
 
   final Conversation? conversation;
+
+  /// How often new messages are fetched while the chat is open.
+  final Duration pollInterval;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -34,6 +43,11 @@ class _ChatScreenState extends State<ChatScreen> {
   Conversation? _chat;
   bool _started = false;
   bool _sending = false;
+  Timer? _poll;
+
+  /// Goes up each time WE change the list, so a slow background fetch that
+  /// started earlier cannot overwrite our newer list.
+  int _version = 0;
 
   @override
   void didChangeDependencies() {
@@ -41,11 +55,15 @@ class _ChatScreenState extends State<ChatScreen> {
     if (_started) return;
     _started = true;
     _chat = widget.conversation ?? _fromRouter();
-    if (_chat != null) _load();
+    if (_chat != null) {
+      _load();
+      _poll = Timer.periodic(widget.pollInterval, (_) => _refreshQuietly());
+    }
   }
 
   @override
   void dispose() {
+    _poll?.cancel();
     _input.dispose();
     super.dispose();
   }
@@ -83,6 +101,31 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  /// Fetches new messages without a spinner. Errors are ignored here: the
+  /// chat keeps showing what it has, and the next try may work.
+  Future<void> _refreshQuietly() async {
+    final chat = _chat;
+    if (chat == null || _sending || _state is UiLoading) return;
+    final repo = context.read<ChatRepository>();
+    final startedAt = _version;
+    try {
+      final list = await repo.messages(chat.id);
+      if (!mounted || _sending || startedAt != _version) return;
+      final same = list.length == _messages.length &&
+          (list.isEmpty || list.last.id == _messages.last.id);
+      if (same) return;
+      setState(() {
+        _version++;
+        _messages
+          ..clear()
+          ..addAll(list);
+        _state = _stateFor();
+      });
+    } on ChatFailure {
+      // Keep what we already show.
+    }
+  }
+
   Future<void> _send() async {
     final chat = _chat;
     final text = _input.text.trim();
@@ -95,6 +138,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final sent = await repo.send(chat.id, text, rules);
       if (!mounted) return;
       setState(() {
+        _version++;
         _messages.add(sent);
         _state = _stateFor();
         _input.clear();
@@ -149,7 +193,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 // Honest label: messages are NOT encrypted yet (chunk 4).
                 Flexible(
                   child: Text(
-                    'Demo chat. Encryption comes in chunk 4.',
+                    'Not encrypted yet. Encryption comes in chunk 4.',
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12, color: AppColors.muted),
                   ),
