@@ -8,6 +8,8 @@ class MockAuthRepository implements AuthRepository {
 
   final Duration delay;
   bool _signedIn = false;
+  String? _email;
+  String? _handle;
 
   static const Set<String> _takenHandles = {
     'hassam',
@@ -18,6 +20,12 @@ class MockAuthRepository implements AuthRepository {
 
   @override
   bool get isSignedIn => _signedIn;
+
+  @override
+  String? get email => _signedIn ? _email : null;
+
+  @override
+  String? get handle => _signedIn ? _handle : null;
 
   @override
   Future<bool> handleAvailable(String handle) async {
@@ -33,6 +41,8 @@ class MockAuthRepository implements AuthRepository {
   }) async {
     await Future<void>.delayed(delay);
     _signedIn = true;
+    _email = email.trim();
+    _handle = handle.trim().toLowerCase();
   }
 
   @override
@@ -45,10 +55,14 @@ class MockAuthRepository implements AuthRepository {
       throw const AuthFailure('Wrong email or password');
     }
     _signedIn = true;
+    _email = email.trim();
+    _handle ??= email.split('@').first.toLowerCase();
   }
 
   @override
   Future<void> logOut() async {
     _signedIn = false;
+    _email = null;
+    _handle = null;
   }
 }

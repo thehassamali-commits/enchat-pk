@@ -35,12 +35,20 @@ class SupabaseConnectRepository implements ConnectRepository {
         'redeem_connect_code',
         params: {'c': code},
       );
-      return result as String;
-    } on PostgrestException catch (e) {
-      if (e.code == 'P0002') {
+      // Migration 005: a wrong, used, expired or own code answers null.
+      if (result == null) {
         throw const ConnectFailure(
           'That code is wrong, already used or expired. '
           'Ask your friend to show a new one.',
+        );
+      }
+      return result as String;
+    } on ConnectFailure {
+      rethrow;
+    } on PostgrestException catch (e) {
+      if (e.code == 'P0003') {
+        throw const ConnectFailure(
+          'Too many wrong codes. Wait 10 minutes and try again.',
         );
       }
       throw const ConnectFailure('Could not connect. Try again.');

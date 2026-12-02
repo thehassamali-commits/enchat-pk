@@ -12,6 +12,15 @@ class SupabaseAuthRepository implements AuthRepository {
   bool get isSignedIn => _client.auth.currentSession != null;
 
   @override
+  String? get email => _client.auth.currentUser?.email;
+
+  @override
+  String? get handle {
+    final value = _client.auth.currentUser?.userMetadata?['handle'];
+    return value is String ? value : null;
+  }
+
+  @override
   Future<bool> handleAvailable(String handle) async {
     try {
       final result = await _client.rpc(
@@ -54,7 +63,8 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> logOut() => _client.auth.signOut();
+  // "Log out everywhere": the global scope ends every session of this account.
+  Future<void> logOut() => _client.auth.signOut(scope: SignOutScope.global);
 
   /// Short, safe messages. We never show raw server text to the user.
   String _friendly(AuthException e) {

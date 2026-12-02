@@ -10,6 +10,9 @@ abstract class KeyValueStore {
   Future<String?> read(String key);
   Future<void> write(String key, String value);
   Future<void> remove(String key);
+
+  /// Removes every value whose key starts with [prefix].
+  Future<void> removeWithPrefix(String prefix);
 }
 
 /// Keeps values in memory only. Used in tests and in demo mode.
@@ -27,5 +30,10 @@ class MemoryKeyValueStore implements KeyValueStore {
   @override
   Future<void> remove(String key) async {
     _data.remove(key);
+  }
+
+  @override
+  Future<void> removeWithPrefix(String prefix) async {
+    _data.removeWhere((key, _) => key.startsWith(prefix));
   }
 }

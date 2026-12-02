@@ -21,34 +21,42 @@ Designed in Figma ("Enchat PK - App Screens v2"). Ten screens: Splash and lock,
 Welcome, Sign up and Log in, Conversations, Meet to connect, Chat, Rules panel,
 Safety code, Protection Center, Profile and sessions.
 
-## Progress
+## Progress (schedule shortened by the instructor on Dec 1)
 
-| Chunk | Dates | Goal | Status |
-| --- | --- | --- | --- |
-| Setup | Nov 12-18 | Plan, Figma, Git, Flutter skeleton, CI | Done |
-| 1 | Nov 21-23 | Shared widgets, sign-in UI, Protection Center and Profile UI, Supabase start | Done |
-| 2 | Nov 24-26 | Chats, Connect, Chat UI; Rules panel and Safety code; database for connections and messages | Done (release v0.2.1) |
-| 3 | Nov 27-Dec 1 | Real messaging, QR connect codes, saved settings | Done |
-| 4 | Dec 2-6 | End-to-end encryption and message rules | Planned |
-| 5 | Dec 7-11 | Real protections: screenshot block, app lock, panic PIN | Planned |
-| 6 | Dec 12-15 | Attack and hardening, then signed APK and deployment | Planned |
+| Day | Work | Status |
+| --- | --- | --- |
+| Setup and chunks 1-3 | Plan, Figma, shared widgets, sign-in, chats, QR connect codes, saved settings | Done (v0.3.0) |
+| Wed Dec 2 | Chunk 4 and 5: end-to-end encryption, server-enforced message rules, real safety code, app lock, panic PIN, screenshot block, guess limit | In progress |
+| Thu Dec 3 | Chunk 6: two-phone test, security tests, bug fixing | Planned |
+| Fri Dec 4 | Final: signed APK, v1.0.0, final docs, viva practice | Planned |
+| Sat Dec 5 | Deadline (Sunday Dec 6 = buffer) | |
 
 Per-person reports and viva questions: [docs/reports](docs/reports).
 Evidence (screenshots of tests): [docs/evidence](docs/evidence).
 Builds: see the **Releases** section of this repository.
 
-## What is real and what is not (honest status after Chunk 3)
+## What is real and what is not (honest status)
 
-- Real: sign up and login, one-time connect codes (QR or typed), chats stored in
-  Supabase, "sealed until" enforced by the server, settings saved on the phone.
-- Not yet: encryption (messages are readable on the server until Chunk 4),
-  "disappear after reading" and open limit enforcement (Chunk 4), screenshot
-  block, app lock and panic PIN (Chunk 5), limits on wrong code guesses (Chunk 6).
+- Real: sign up and login, one-time connect codes (5 wrong guesses per 10 minutes
+  per account), chats in Supabase, **end-to-end encryption** (X25519 + HKDF +
+  AES-256-GCM, keys only on phones), **disappear after reading, open limit and
+  sealed until enforced by the server**, key pinning with a "safety code changed"
+  warning, real safety code, **app lock** (PIN stored only as a salted hash, wait
+  time after wrong PINs), **panic PIN** (wipes keys on the phone), **screenshot
+  block** (Android secure window), hide chats when idle, unlock attempt log,
+  private keyboard setting.
+- Known limits: no forward secrecy; reinstalling the app or using the panic PIN
+  loses the key, so old messages cannot be read again; metadata (who talks to
+  whom, when) is visible to the server; a receiver can photograph the screen with
+  another camera; a 4 digit PIN has only 10 000 combinations (the waiting time is
+  what protects it); the encrypted messages stay on the server after a wipe.
 
 ## Security notes
 
-- Row level security is on for every table. Tests: `supabase/tests/`
-  (TST-04 isolation, TST-05 connect codes).
+- Row level security is on for every table. The `messages` table is closed to
+  the app; only four functions can use it. Tests: `supabase/tests/`
+  (TST-04 isolation, TST-05 connect codes, TST-06 encryption and rules,
+  TST-07 code guess limit).
 - The Supabase publishable key is safe in the app. The secret key and the
   database password are never in Git. `env.json` is never committed.
 
