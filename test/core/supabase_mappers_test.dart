@@ -6,51 +6,80 @@ void main() {
     final chat = conversationFromRow({
       'id': 'c1',
       'other_handle': 'ayesha',
-      'last_body': 'see you',
       'last_at': '2026-11-27T10:00:00+00:00',
+      'has_messages': true,
       'created_at': '2026-11-20T10:00:00+00:00',
     }, verified: true);
     expect(chat.id, 'c1');
     expect(chat.handle, 'ayesha');
-    expect(chat.lastMessage, 'see you');
+    expect(chat.lastMessage, 'Encrypted message');
     expect(chat.verified, isTrue);
     expect(chat.lastActivity.toUtc(), DateTime.utc(2026, 11, 27, 10));
   });
 
-  test('a chat with no messages says so and uses the connect time', () {
+  test('a chat with no messages says so', () {
     final chat = conversationFromRow({
       'id': 'c2',
       'other_handle': 'bilal',
-      'last_body': null,
-      'last_at': null,
+      'last_at': '2026-11-20T10:00:00+00:00',
+      'has_messages': false,
       'created_at': '2026-11-20T10:00:00+00:00',
     });
     expect(chat.lastMessage, 'No messages yet');
-    expect(chat.lastActivity.toUtc(), DateTime.utc(2026, 11, 20, 10));
     expect(chat.verified, isFalse);
   });
 
-  Map<String, dynamic> row({String sender = 'me', String? sealed}) => {
-        'id': 'm1',
-        'connection_id': 'c1',
-        'sender_id': sender,
-        'body': 'hello',
+  Map<String, dynamic> row({
+    bool fromMe = true,
+    bool needsOpen = false,
+    String? goneAt,
+    String? sealed,
+    int openCount = 0,
+  }) =>
+      {
+        'message_id': 'm1',
+        'sender_id': 'user-1',
+        'body': 'v1.x',
         'disappear_after_reading': true,
         'open_limit': 3,
         'sealed_until': sealed,
+        'open_count': openCount,
+        'gone_at': goneAt,
         'created_at': '2026-11-27T10:00:00+00:00',
+        'from_me': fromMe,
+        'needs_open': needsOpen,
       };
 
-  test('a message row keeps its rules and knows who sent it', () {
-    final mine = messageFromRow(row(sealed: '2026-11-28T09:00:00+00:00'), 'me');
-    expect(mine.fromMe, isTrue);
-    expect(mine.text, 'hello');
-    expect(mine.rules.disappearAfterReading, isTrue);
-    expect(mine.rules.openLimit, 3);
-    expect(mine.rules.sealedUntil!.toUtc(), DateTime.utc(2026, 11, 28, 9));
+  test('a message row keeps its rules, owner and open count', () {
+    final message = messageFromFetchRow(
+      row(sealed: '2026-11-28T09:00:00+00:00', openCount: 1),
+      'c1',
+      'hello',
+    );
+    expect(message.id, 'm1');
+    expect(message.conversationId, 'c1');
+    expect(message.text, 'hello');
+    expect(message.fromMe, isTrue);
+    expect(message.senderId, 'user-1');
+    expect(message.rules.disappearAfterReading, isTrue);
+    expect(message.rules.openLimit, 3);
+    expect(message.rules.sealedUntil!.toUtc(), DateTime.utc(2026, 11, 28, 9));
+    expect(message.openCount, 1);
+    expect(message.opensLeft, 2);
+    expect(message.gone, isFalse);
+  });
 
-    final theirs = messageFromRow(row(sender: 'other'), 'me');
-    expect(theirs.fromMe, isFalse);
-    expect(theirs.rules.sealedUntil, isNull);
+  test('a message that must be opened, and a gone message', () {
+    final waiting =
+        messageFromFetchRow(row(fromMe: false, needsOpen: true), 'c1', '');
+    expect(waiting.needsOpen, isTrue);
+    expect(waiting.text, '');
+
+    final gone = messageFromFetchRow(
+      row(fromMe: false, goneAt: '2026-11-27T11:00:00+00:00'),
+      'c1',
+      '',
+    );
+    expect(gone.gone, isTrue);
   });
 }

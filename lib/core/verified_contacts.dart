@@ -41,4 +41,11 @@ class VerifiedContacts extends ChangeNotifier {
     final sorted = _handles.toList()..sort();
     await _store.write(storageKey, jsonEncode(sorted));
   }
+
+  /// Forgets every verified friend (used after the panic wipe).
+  Future<void> clearAll() async {
+    _handles.clear();
+    notifyListeners();
+    await _store.remove(storageKey);
+  }
 }

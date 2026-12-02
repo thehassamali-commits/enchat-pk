@@ -23,6 +23,10 @@ class _FakeRepo implements ChatRepository {
   }
 
   @override
+  Future<String> open(ChatMessage message) async =>
+      throw const ChatFailure('not used');
+
+  @override
   Future<ChatMessage> send(String id, String text, MessageRules rules) async =>
       throw const ChatFailure('not used');
 }

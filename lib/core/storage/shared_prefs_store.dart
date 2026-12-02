@@ -24,4 +24,11 @@ class SharedPrefsKeyValueStore implements KeyValueStore {
   Future<void> remove(String key) async {
     await _prefs.remove(key);
   }
+
+  @override
+  Future<void> removeWithPrefix(String prefix) async {
+    for (final key in _prefs.getKeys().toList()) {
+      if (key.startsWith(prefix)) await _prefs.remove(key);
+    }
+  }
 }

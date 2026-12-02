@@ -14,6 +14,12 @@ class AuthFailure implements Exception {
 abstract class AuthRepository {
   bool get isSignedIn;
 
+  /// The signed-in person's email, or null.
+  String? get email;
+
+  /// The signed-in person's handle (without @), or null.
+  String? get handle;
+
   Future<bool> handleAvailable(String handle);
 
   Future<void> signUp({

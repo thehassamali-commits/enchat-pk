@@ -3,7 +3,8 @@ import '../models/conversation.dart';
 import '../models/message_rules.dart';
 import 'chat_repository.dart';
 
-/// Demo data kept in memory. Used for screens and tests until chunk 3.
+/// Demo data kept in memory. Used for screens, tests and demo mode.
+/// Nothing here is encrypted: it never leaves the phone.
 class MockChatRepository implements ChatRepository {
   MockChatRepository({
     this.delay = const Duration(milliseconds: 300),
@@ -23,6 +24,9 @@ class MockChatRepository implements ChatRepository {
   final List<Conversation> _conversations = [];
   final Map<String, List<ChatMessage>> _messages = {};
   int _nextId = 1;
+
+  /// The hidden text of messages that must be opened first.
+  final Map<String, String> _secrets = {};
 
   void _seed() {
     final now = _clock();
@@ -89,8 +93,10 @@ class MockChatRepository implements ChatRepository {
         fromMe: false,
         sentAt: now.subtract(const Duration(days: 1)),
         rules: const MessageRules(disappearAfterReading: true, openLimit: 1),
+        needsOpen: true,
       ),
     ];
+    _secrets['m-e'] = 'Read it once, then it is gone.';
   }
 
   @override
@@ -104,7 +110,32 @@ class MockChatRepository implements ChatRepository {
   @override
   Future<List<ChatMessage>> messages(String conversationId) async {
     await Future<void>.delayed(delay);
-    return List<ChatMessage>.of(_messages[conversationId] ?? const []);
+    // Like the real server: a message that must be opened comes without text.
+    return [
+      for (final m in _messages[conversationId] ?? const <ChatMessage>[])
+        m.needsOpen ? m.copyWith(text: '') : m,
+    ];
+  }
+
+  @override
+  Future<String> open(ChatMessage message) async {
+    await Future<void>.delayed(delay);
+    final list = _messages[message.conversationId];
+    final index = list?.indexWhere((m) => m.id == message.id) ?? -1;
+    if (list == null || index < 0 || list[index].gone) {
+      throw const ChatFailure('This message is no longer available.');
+    }
+    final current = list[index];
+    final text = _secrets[current.id] ?? current.text;
+    final count = current.openCount + 1;
+    final limit = current.rules.openLimit;
+    final lastOpen = current.rules.disappearAfterReading ||
+        (limit != null && count >= limit);
+    list[index] = lastOpen
+        ? current.copyWith(text: '', gone: true, needsOpen: false, openCount: count)
+        : current.copyWith(openCount: count);
+    if (lastOpen) _secrets.remove(current.id);
+    return text;
   }
 
   @override
