@@ -1,6 +1,6 @@
 -- enchat.pk TST-05: "meet to connect" codes and the chat list.
 -- HOW TO RUN: Supabase > SQL Editor > New query > paste ALL of this > Run.
--- Run migration 003 first. Everything is rolled back at the end.
+-- Run migrations 003 and 004 first (this version works with chunk 4). Everything is rolled back at the end.
 --   * Pass: one result row "TST-05 PASSED: all 10 checks ok (nothing was saved)"
 --   * Fail: a red error starting with "FAIL" and a number.
 
@@ -16,7 +16,6 @@ declare
   conn  uuid;
   conn2 uuid;
   n     integer;
-  body  text;
 begin
   insert into auth.users (id, email, raw_user_meta_data) values
     (alice, 'alice@test.local', '{"handle":"t_alice"}'),
@@ -41,11 +40,9 @@ begin
   raise notice 'PASS 2: the codes table is closed to the app';
 
   -- Alice cannot use her own code
-  begin
-    perform public.redeem_connect_code(my_code);
+  if public.redeem_connect_code(my_code) is not null then
     raise exception 'FAIL 3: used own code';
-  exception when sqlstate 'P0002' then null;
-  end;
+  end if;
   raise notice 'PASS 3: you cannot connect with yourself';
 
   -- A newer code replaces the older one
@@ -56,11 +53,9 @@ begin
   execute 'reset role';
   perform set_config('request.jwt.claims', json_build_object('sub', bob)::text, true);
   execute 'set local role authenticated';
-  begin
-    perform public.redeem_connect_code(my_code);
+  if public.redeem_connect_code(my_code) is not null then
     raise exception 'FAIL 4b: an old code still works';
-  exception when sqlstate 'P0002' then null;
-  end;
+  end if;
   raise notice 'PASS 4: only the newest code works';
 
   conn := public.redeem_connect_code('  ' || lower(my_code2) || ' ');
@@ -68,11 +63,9 @@ begin
   raise notice 'PASS 5: Bob connects with Alice using her code';
 
   -- the code is now used up
-  begin
-    perform public.redeem_connect_code(my_code2);
+  if public.redeem_connect_code(my_code2) is not null then
     raise exception 'FAIL 6: used code worked again';
-  exception when sqlstate 'P0002' then null;
-  end;
+  end if;
   raise notice 'PASS 6: a used code is dead';
 
   -- ---- an expired code is refused (clock moved by the owner of the DB)
@@ -85,38 +78,31 @@ begin
     where connect_codes.code = my_code;
   perform set_config('request.jwt.claims', json_build_object('sub', carol)::text, true);
   execute 'set local role authenticated';
-  begin
-    perform public.redeem_connect_code(my_code);
+  if public.redeem_connect_code(my_code) is not null then
     raise exception 'FAIL 7: an expired code worked';
-  exception when sqlstate 'P0002' then null;
-  end;
+  end if;
   raise notice 'PASS 7: an expired code is refused';
 
-  -- ---- Chat list: Alice writes an open and a sealed message
+  -- ---- Chat list: Alice writes an open and a sealed message (encrypted format)
   execute 'reset role';
   perform set_config('request.jwt.claims', json_build_object('sub', alice)::text, true);
   execute 'set local role authenticated';
-  -- (now() is frozen inside one transaction, so give the times by hand)
-  insert into public.messages (connection_id, sender_id, body, created_at)
-    values (conn, alice, 'first open', now() - interval '1 minute');
-  insert into public.messages (connection_id, sender_id, body, sealed_until)
-    values (conn, alice, 'sealed secret', now() + interval '1 day');
+  perform public.send_message(conn, 'v1.' || repeat('A', 40));
+  perform public.send_message(conn, 'v1.' || repeat('B', 40), false, null, now() + interval '1 day');
 
-  -- Alice (sender) sees her newest message
-  select last_body into body from public.my_conversations() where other_handle = 't_bob';
-  if body is distinct from 'sealed secret' then
-    raise exception 'FAIL 8: Alice''s list shows %', body;
-  end if;
+  -- Alice (sender) sees both of hers
+  select count(*) into n from public.fetch_messages(conn);
+  if n <> 2 then raise exception 'FAIL 8: Alice sees % messages, expected 2', n; end if;
 
-  -- Bob (receiver) sees only the open one: the sealed text must not leak
+  -- Bob (receiver) sees only the open one: the sealed one stays hidden
   execute 'reset role';
   perform set_config('request.jwt.claims', json_build_object('sub', bob)::text, true);
   execute 'set local role authenticated';
-  select last_body into body from public.my_conversations() where other_handle = 't_alice';
-  if body is distinct from 'first open' then
-    raise exception 'FAIL 9: Bob''s list shows %', body;
-  end if;
-  raise notice 'PASS 8-9: the chat list hides a sealed message from the receiver';
+  select count(*) into n from public.fetch_messages(conn);
+  if n <> 1 then raise exception 'FAIL 9: Bob sees % messages, expected 1', n; end if;
+  select count(*) into n from public.my_conversations() where other_handle = 't_alice' and has_messages;
+  if n <> 1 then raise exception 'FAIL 9b: Bob''s chat list is wrong'; end if;
+  raise notice 'PASS 8-9: the chat list and the messages hide a sealed message from the receiver';
 
   -- ---- Carol (no connection) has an empty chat list; anon cannot call at all
   execute 'reset role';
