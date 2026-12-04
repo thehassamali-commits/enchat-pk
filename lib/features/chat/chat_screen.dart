@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../app/theme.dart';
 import '../../core/chat/chat_repository.dart';
+import '../../core/config.dart';
 import '../../core/models/chat_message.dart';
 import '../../core/models/conversation.dart';
 import '../../core/models/message_rules.dart';
@@ -44,6 +45,16 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _started = false;
   bool _sending = false;
   Timer? _poll;
+
+  /// Texts the person opened in THIS visit. They live only in memory: leaving
+  /// the chat forgets them, and opening again costs another open (the server
+  /// counts every open).
+  final Map<String, String> _opened = {};
+  String? _openingId;
+
+  /// The friend's key changed: sending and reading are blocked until the
+  /// person compares the safety code.
+  bool _keyChanged = false;
 
   /// Goes up each time WE change the list, so a slow background fetch that
   /// started earlier cannot overwrite our newer list.
@@ -90,10 +101,17 @@ class _ChatScreenState extends State<ChatScreen> {
       final list = await repo.messages(chat.id);
       if (!mounted) return;
       setState(() {
+        _keyChanged = false;
         _messages
           ..clear()
           ..addAll(list);
         _state = _stateFor();
+      });
+    } on KeyChangedFailure catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _keyChanged = true;
+        _state = UiError(e.message);
       });
     } on ChatFailure catch (e) {
       if (!mounted) return;
@@ -111,9 +129,7 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       final list = await repo.messages(chat.id);
       if (!mounted || _sending || startedAt != _version) return;
-      final same = list.length == _messages.length &&
-          (list.isEmpty || list.last.id == _messages.last.id);
-      if (same) return;
+      if (_signature(list) == _signature(_messages)) return;
       setState(() {
         _version++;
         _messages
@@ -124,6 +140,65 @@ class _ChatScreenState extends State<ChatScreen> {
     } on ChatFailure {
       // Keep what we already show.
     }
+  }
+
+  /// Changes whenever a message is added, opened or erased.
+  String _signature(List<ChatMessage> list) => [
+        for (final m in list) '${m.id}:${m.gone}:${m.openCount}:${m.needsOpen}',
+      ].join(',');
+
+  /// Asks before opening, because every open is counted by the server.
+  Future<void> _open(ChatMessage message) async {
+    if (_openingId != null) return;
+    final left = message.opensLeft;
+    final detail = message.rules.disappearAfterReading
+        ? 'It disappears for both of you after you read it.'
+        : 'It can be opened $left more time${left == 1 ? '' : 's'}. '
+            'Every open is counted.';
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Open this message?'),
+        content: Text(detail),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Not now'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-open'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Open'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+
+    final repo = context.read<ChatRepository>();
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _openingId = message.id);
+    try {
+      final text = await repo.open(message);
+      if (!mounted) return;
+      setState(() {
+        _opened[message.id] = text;
+        _openingId = null;
+      });
+      await _refreshQuietly();
+    } on ChatFailure catch (e) {
+      if (!mounted) return;
+      setState(() => _openingId = null);
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      await _refreshQuietly();
+    }
+  }
+
+  /// What the bubble should show: the text opened in this visit, if any.
+  ChatMessage _shown(ChatMessage m) {
+    final text = _opened[m.id];
+    if (text == null) return m;
+    return m.copyWith(text: text, needsOpen: false, gone: false);
   }
 
   Future<void> _send() async {
@@ -145,11 +220,26 @@ class _ChatScreenState extends State<ChatScreen> {
         _rules = const MessageRules(); // rules are for ONE message only
         _sending = false;
       });
+    } on KeyChangedFailure catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _keyChanged = true;
+      });
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } on ChatFailure catch (e) {
       if (!mounted) return;
       setState(() => _sending = false);
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
+  }
+
+  /// Opens the Safety code screen. When the person comes back, try again:
+  /// they may have accepted a changed key.
+  Future<void> _openSafety(Conversation chat) async {
+    await context.push('/safety', extra: chat);
+    if (!mounted) return;
+    await _load();
   }
 
   Future<void> _editRules() async {
@@ -186,16 +276,21 @@ class _ChatScreenState extends State<ChatScreen> {
               '@${chat.handle}',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
-            const Row(
+            Row(
               children: [
-                Icon(Icons.lock_outline, size: 12, color: AppColors.muted),
-                SizedBox(width: 4),
-                // Honest label: messages are NOT encrypted yet (chunk 4).
+                const Icon(Icons.lock_outline, size: 12, color: AppColors.muted),
+                const SizedBox(width: 4),
+                // Honest label: only the real (Supabase) mode is encrypted.
                 Flexible(
                   child: Text(
-                    'Not encrypted yet. Encryption comes in chunk 4.',
+                    AppConfig.useSupabase
+                        ? 'End-to-end encrypted'
+                        : 'Demo chat. Not encrypted.',
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: AppColors.muted),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.muted,
+                    ),
                   ),
                 ),
               ],
@@ -206,7 +301,7 @@ class _ChatScreenState extends State<ChatScreen> {
           IconButton(
             tooltip: 'Safety code',
             icon: const Icon(Icons.verified_user_outlined),
-            onPressed: () => context.push('/safety', extra: chat.handle),
+            onPressed: () => _openSafety(chat),
           ),
         ],
       ),
@@ -214,7 +309,14 @@ class _ChatScreenState extends State<ChatScreen> {
         child: Column(
           children: [
             Expanded(
-              child: UiStateView<List<ChatMessage>>(
+              child: _keyChanged
+                  ? _KeyChangedView(
+                      message: _state is UiError<List<ChatMessage>>
+                          ? (_state as UiError<List<ChatMessage>>).message
+                          : const KeyChangedFailure().message,
+                      onCompare: () => _openSafety(chat),
+                    )
+                  : UiStateView<List<ChatMessage>>(
                 state: _state,
                 onRetry: _load,
                 empty: const EmptyView(
@@ -226,8 +328,14 @@ class _ChatScreenState extends State<ChatScreen> {
                   reverse: true,
                   padding: const EdgeInsets.all(16),
                   itemCount: list.length,
-                  itemBuilder: (context, index) =>
-                      MessageBubble(message: list[list.length - 1 - index]),
+                  itemBuilder: (context, index) {
+                    final message = _shown(list[list.length - 1 - index]);
+                    return MessageBubble(
+                      message: message,
+                      opening: _openingId == message.id,
+                      onOpen: message.needsOpen ? () => _open(message) : null,
+                    );
+                  },
                 ),
               ),
             ),
@@ -319,6 +427,40 @@ class _ChatScreenState extends State<ChatScreen> {
                 onPressed:
                     (value.text.trim().isEmpty || _sending) ? null : _send,
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown instead of the chat when the friend's key changed.
+class _KeyChangedView extends StatelessWidget {
+  const _KeyChangedView({required this.message, required this.onCompare});
+
+  final String message;
+  final VoidCallback onCompare;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.gpp_maybe_outlined, size: 56, color: AppColors.danger),
+            const SizedBox(height: 16),
+            Text(
+              message,
+              key: const ValueKey('key-changed'),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: onCompare,
+              child: const Text('Compare safety code'),
             ),
           ],
         ),
