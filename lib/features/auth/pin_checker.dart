@@ -1,16 +1,5 @@
-/// Decides whether a PIN is right.
-abstract class PinChecker {
-  Future<bool> check(String pin);
-}
-
-/// TEMPORARY, for building the screen only.
-/// The demo PIN is 1234. Hassam replaces this with a checker that keeps a
-/// hashed PIN in the phone's secure storage when the app lock is built
-/// (SEC-14). A PIN written in the source code is never allowed in the
-/// final app.
-class DemoPinChecker implements PinChecker {
-  const DemoPinChecker();
-
-  @override
-  Future<bool> check(String pin) async => pin == '1234';
-}
+// This file used to hold a TEMPORARY demo PIN (1234) so the lock screen could
+// be built. A PIN written in the source code is never allowed in the final
+// app, so it is gone. PINs are now checked by `AppLockService`
+// (lib/core/lock/app_lock_service.dart), which keeps only a salted hash in the
+// phone's secure storage.
