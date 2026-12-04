@@ -1,5 +1,6 @@
-/// One try to open the app. These are demo values for now; the real list
-/// comes from the app lock in chunk 5.
+/// One try to open the app. These are DEMO values, shown only when the app
+/// runs without the app lock (demo mode and tests). The real list is kept by
+/// `UnlockLog`.
 class UnlockAttempt {
   const UnlockAttempt({
     required this.when,
