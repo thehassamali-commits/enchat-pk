@@ -21,9 +21,14 @@ import 'core/crypto/identity_service.dart';
 import 'core/crypto/message_crypto.dart';
 import 'core/crypto/secure_key_store.dart';
 import 'core/crypto/supabase_public_key_directory.dart';
+import 'core/lock/app_lock_service.dart';
+import 'core/lock/panic_wiper.dart';
+import 'core/lock/screen_guard.dart';
+import 'core/lock/unlock_log.dart';
 import 'core/storage/key_value_store.dart';
 import 'core/storage/shared_prefs_store.dart';
 import 'core/verified_contacts.dart';
+import 'features/auth/lock_gate.dart';
 import 'features/protection/protection_settings.dart';
 
 Future<void> main() async {
@@ -35,6 +40,24 @@ Future<void> main() async {
   await settings.load();
   final verified = VerifiedContacts(store);
   await verified.load();
+
+  // Secrets (private key seed, PIN hashes) live in the phone's secure storage.
+  final secrets = SecureKeyStore();
+
+  // The "Block screenshots" switch turns the Android secure window on or off.
+  ScreenBlocker(settings: settings, guard: ChannelScreenGuard());
+
+  // App lock, panic PIN and the unlock attempt log.
+  final unlockLog = UnlockLog(store);
+  await unlockLog.load();
+  late final PanicWiper wiper;
+  final appLock = AppLockService(
+    secrets: secrets,
+    log: unlockLog,
+    shouldLog: () => settings.isOn(ProtectionSwitch.unlockLog),
+    onPanic: () => wiper.wipe(),
+  );
+  await appLock.load();
 
   final AuthRepository authRepository;
   final ChatRepository chatRepository;
@@ -52,7 +75,7 @@ Future<void> main() async {
     final crypto = MessageCrypto();
     final service = E2eeService(
       identity: IdentityService(
-        store: SecureKeyStore(),
+        store: secrets,
         crypto: crypto,
         currentUserId: () => client.auth.currentUser?.id,
       ),
@@ -62,6 +85,13 @@ Future<void> main() async {
       crypto: crypto,
     );
     e2ee = service;
+    wiper = PanicWiper(
+      secrets: secrets,
+      store: store,
+      signOut: () => client.auth.signOut(scope: SignOutScope.global),
+      clearVerified: verified.clearAll,
+      forgetKeys: service.forgetEverything,
+    );
 
     // Publish my public key whenever someone is signed in (also at startup).
     Future<void> publishKey() async {
@@ -88,6 +118,12 @@ Future<void> main() async {
     authRepository = MockAuthRepository();
     chatRepository = MockChatRepository();
     connectRepository = MockConnectRepository();
+    wiper = PanicWiper(
+      secrets: secrets,
+      store: store,
+      signOut: authRepository.logOut,
+      clearVerified: verified.clearAll,
+    );
   }
 
   runApp(
@@ -98,6 +134,9 @@ Future<void> main() async {
       protectionSettings: settings,
       verifiedContacts: verified,
       e2ee: e2ee,
+      appLock: appLock,
+      unlockLog: unlockLog,
+      panicWiper: wiper,
     ),
   );
 }
@@ -114,6 +153,9 @@ class EnchatApp extends StatelessWidget {
     ProtectionSettings? protectionSettings,
     VerifiedContacts? verifiedContacts,
     this.e2ee,
+    this.appLock,
+    this.unlockLog,
+    this.panicWiper,
   })  : chatRepository = chatRepository ?? MockChatRepository(),
         connectRepository = connectRepository ?? MockConnectRepository(),
         protectionSettings = protectionSettings ?? ProtectionSettings(),
@@ -129,6 +171,12 @@ class EnchatApp extends StatelessWidget {
   /// Null in demo mode (no encryption there).
   final E2eeService? e2ee;
 
+  /// App lock, unlock log and panic wipe. Null in demo parts and tests: then
+  /// there is no lock.
+  final AppLockService? appLock;
+  final UnlockLog? unlockLog;
+  final PanicWiper? panicWiper;
+
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
@@ -138,6 +186,9 @@ class EnchatApp extends StatelessWidget {
         Provider<ConnectRepository>.value(value: connectRepository),
         Provider<E2eeService?>.value(value: e2ee),
         Provider<SafetyKeys?>.value(value: e2ee),
+        ChangeNotifierProvider<AppLockService?>.value(value: appLock),
+        ChangeNotifierProvider<UnlockLog?>.value(value: unlockLog),
+        Provider<PanicWiper?>.value(value: panicWiper),
         ChangeNotifierProvider<ProtectionSettings>.value(
           value: protectionSettings,
         ),
@@ -150,6 +201,11 @@ class EnchatApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         routerConfig: appRouter,
+        builder: (context, child) => LockGate(
+          lock: appLock,
+          settings: protectionSettings,
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
     );
   }
