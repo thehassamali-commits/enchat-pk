@@ -25,9 +25,9 @@ Widget _app({
 }) {
   final router = GoRouter(
     routes: [
-      GoRoute(path: '/', builder: (_, __) => const ProfileScreen()),
-      GoRoute(path: '/welcome', builder: (_, __) => const Text('welcome page')),
-      GoRoute(path: '/auth', builder: (_, __) => const Text('auth page')),
+      GoRoute(path: '/', builder: (_, _) => const ProfileScreen()),
+      GoRoute(path: '/welcome', builder: (_, _) => const Text('welcome page')),
+      GoRoute(path: '/auth', builder: (_, _) => const Text('auth page')),
     ],
   );
   return MultiProvider(
