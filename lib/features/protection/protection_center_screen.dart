@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/lock/app_lock_service.dart';
 import '../../shared/widgets/setting_widgets.dart';
+import 'pin_setup_screen.dart';
 import 'protection_settings.dart';
 
 class _SwitchInfo {
@@ -21,12 +23,13 @@ const Map<ProtectionSwitch, _SwitchInfo> _info = {
   ProtectionSwitch.blockScreenshots: _SwitchInfo(
     Icons.visibility_off_outlined,
     'Block screenshots',
-    'Stops screenshots and hides the app in the app switcher.',
+    'Screenshots and screen recording show black, and the app is hidden in '
+        'the app switcher.',
   ),
   ProtectionSwitch.hideChatsWhenIdle: _SwitchInfo(
     Icons.blur_on,
     'Hide chats when idle',
-    'Blurs chats after 10 seconds. Hold to reveal.',
+    'Blurs the app after 10 seconds without a touch. Touch and hold to show.',
   ),
   ProtectionSwitch.privateKeyboard: _SwitchInfo(
     Icons.keyboard_outlined,
@@ -36,7 +39,8 @@ const Map<ProtectionSwitch, _SwitchInfo> _info = {
   ProtectionSwitch.appLock: _SwitchInfo(
     Icons.lock_outline,
     'App lock with panic PIN',
-    'A secret second PIN erases chats and shows an empty app.',
+    'Asks for your PIN when you come back. A secret second PIN erases the '
+        'keys on this phone and shows an empty app.',
   ),
   ProtectionSwitch.unlockLog: _SwitchInfo(
     Icons.history,
@@ -63,14 +67,72 @@ class ProtectionCenterScreen extends StatelessWidget {
     }
   }
 
-  Widget _row(ProtectionSettings settings, ProtectionSwitch which) {
+  /// The app lock service, or null in demo mode and in tests.
+  /// [watch] is true only while building; inside button callbacks it must be
+  /// false (Provider forbids listening there).
+  AppLockService? _lock(BuildContext context, {bool watch = false}) {
+    try {
+      return watch
+          ? context.watch<AppLockService?>()
+          : context.read<AppLockService?>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool?> _openSetup(BuildContext context, PinSetupMode mode) {
+    return Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => PinSetupScreen(mode: mode)),
+    );
+  }
+
+  /// "App lock" needs a PIN. Turning it On without one opens the PIN setup,
+  /// and if the person backs out the switch goes back to Off. Turning it Off
+  /// asks for the current PIN first, so a stranger holding an unlocked phone
+  /// cannot just switch the lock off.
+  Future<void> _toggleLock(
+    BuildContext context,
+    ProtectionSettings settings,
+    bool on,
+  ) async {
+    final lock = _lock(context);
+    if (lock == null || !lock.isConfigured) {
+      settings.setSwitch(ProtectionSwitch.appLock, on);
+      if (on) await _ensurePin(context, settings);
+      return;
+    }
+    if (on) {
+      settings.setSwitch(ProtectionSwitch.appLock, true);
+      return;
+    }
+    final ok = await _openSetup(context, PinSetupMode.verify);
+    if (ok == true) settings.setSwitch(ProtectionSwitch.appLock, false);
+  }
+
+  Future<void> _ensurePin(
+    BuildContext context,
+    ProtectionSettings settings,
+  ) async {
+    final lock = _lock(context);
+    if (lock == null || lock.isConfigured) return;
+    final done = await _openSetup(context, PinSetupMode.create);
+    if (done != true) settings.setSwitch(ProtectionSwitch.appLock, false);
+  }
+
+  Widget _row(
+    BuildContext context,
+    ProtectionSettings settings,
+    ProtectionSwitch which,
+  ) {
     final info = _info[which]!;
     return SettingSwitchRow(
       icon: info.icon,
       title: info.title,
       description: info.description,
       value: settings.isOn(which),
-      onChanged: (on) => settings.setSwitch(which, on),
+      onChanged: (on) => which == ProtectionSwitch.appLock
+          ? _toggleLock(context, settings, on)
+          : settings.setSwitch(which, on),
     );
   }
 
@@ -113,6 +175,9 @@ class ProtectionCenterScreen extends StatelessWidget {
                 onSelectionChanged: (selection) {
                   if (selection.isNotEmpty) {
                     settings.applyPreset(selection.first);
+                    if (settings.isOn(ProtectionSwitch.appLock)) {
+                      _ensurePin(context, settings);
+                    }
                   }
                 },
               ),
@@ -124,20 +189,28 @@ class ProtectionCenterScreen extends StatelessWidget {
             ),
             const SectionLabel('Who can reach you'),
             SettingGroup(
-              children: [_row(settings, ProtectionSwitch.meetToConnectOnly)],
+              children: [_row(context, settings, ProtectionSwitch.meetToConnectOnly)],
             ),
             const SectionLabel('On this phone'),
             SettingGroup(
               children: [
-                _row(settings, ProtectionSwitch.blockScreenshots),
-                _row(settings, ProtectionSwitch.hideChatsWhenIdle),
-                _row(settings, ProtectionSwitch.privateKeyboard),
-                _row(settings, ProtectionSwitch.appLock),
+                _row(context, settings, ProtectionSwitch.blockScreenshots),
+                _row(context, settings, ProtectionSwitch.hideChatsWhenIdle),
+                _row(context, settings, ProtectionSwitch.privateKeyboard),
+                _row(context, settings, ProtectionSwitch.appLock),
+                if (_lock(context, watch: true)?.isConfigured ?? false)
+                  ListTile(
+                    key: const ValueKey('change-pin'),
+                    leading: const Icon(Icons.pin_outlined),
+                    title: const Text('Change PIN or panic PIN'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _openSetup(context, PinSetupMode.change),
+                  ),
               ],
             ),
             const SectionLabel('Activity'),
             SettingGroup(
-              children: [_row(settings, ProtectionSwitch.unlockLog)],
+              children: [_row(context, settings, ProtectionSwitch.unlockLog)],
             ),
             const SizedBox(height: 16),
             const InfoBanner(
