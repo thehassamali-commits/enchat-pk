@@ -1,6 +1,6 @@
 # enchat.pk
 
-A private one-to-one chat app where the sender sets rules on each message
+**Enchat** (enchat.pk): a private one-to-one chat app where the sender sets rules on each message
 (disappear after reading, open limit, sealed until) and the server enforces them.
 Built with Flutter for the Mobile App Development course.
 
@@ -21,19 +21,21 @@ Designed in Figma ("Enchat PK - App Screens v2"). Ten screens: Splash and lock,
 Welcome, Sign up and Log in, Conversations, Meet to connect, Chat, Rules panel,
 Safety code, Protection Center, Profile and sessions.
 
-## Progress (schedule shortened by the instructor on Dec 1)
+## Status: version 1.0.0 (final)
 
-| Day | Work | Status |
+| Stage | Work | Status |
 | --- | --- | --- |
-| Setup and chunks 1-3 | Plan, Figma, shared widgets, sign-in, chats, QR connect codes, saved settings | Done (v0.3.0) |
-| Wed Dec 2 | Chunk 4 and 5: end-to-end encryption, server-enforced message rules, real safety code, app lock, panic PIN, screenshot block, guess limit | In progress |
-| Thu Dec 3 | Chunk 6: two-phone test, security tests, bug fixing | Planned |
-| Fri Dec 4 | Final: signed APK, v1.0.0, final docs, viva practice | Planned |
-| Sat Dec 5 | Deadline (Sunday Dec 6 = buffer) | |
+| Chunks 1-3 | Plan, Figma, shared widgets, sign-in, chats, QR connect codes, saved settings | Done (v0.3.0) |
+| Chunks 4-5 | End-to-end encryption, server-enforced message rules, real safety code, app lock, panic PIN, screenshot block, guess limit | Done (v0.5.0) |
+| Chunk 6 | Security tests, signed release APK, app name and icon, tester guide, final docs | Done (v1.0.0) |
+| After release | Testing by another student group; fixes and touch-ups as 1.0.x | Ongoing |
 
+**Download:** the signed APK is on the **Releases** page of this repository.
+**Testing team:** read [docs/TESTER_GUIDE.md](docs/TESTER_GUIDE.md).
 Per-person reports and viva questions: [docs/reports](docs/reports).
 Evidence (screenshots of tests): [docs/evidence](docs/evidence).
-Builds: see the **Releases** section of this repository.
+Security test list: [docs/SECURITY_TESTS.md](docs/SECURITY_TESTS.md).
+Branding and icon: [docs/BRANDING.md](docs/BRANDING.md).
 
 ## What is real and what is not (honest status)
 
@@ -73,3 +75,14 @@ Supabase values, and run:
 ```
 flutter run --dart-define-from-file=env.json
 ```
+
+## Build the signed release
+
+1. Create a key once (see `START_HERE.md` of the final package, or the Flutter
+   guide on app signing) and put `android/key.properties` next to it. Both stay
+   out of Git (`*.jks` and `key.properties` are ignored).
+2. `flutter build apk --release --dart-define-from-file=env.json`
+3. The file is `build/app/outputs/flutter-apk/app-release.apk`.
+
+Without `key.properties` the build falls back to the debug key, so everyone in the
+team can still build.
