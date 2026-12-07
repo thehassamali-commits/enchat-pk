@@ -26,9 +26,12 @@ enum ProtectionPreset { everyday, privateMode, maximum }
 /// really doing their job (blocking screenshots, locking the app) in chunk 5.
 class ProtectionSettings extends ChangeNotifier {
   /// [_store] is where the positions are saved. Without one (tests, demo)
-  /// nothing is saved.
-  ProtectionSettings({this._store}) {
-    _setAll(_presets[ProtectionPreset.privateMode]!);
+  /// nothing is saved. With [startOff] every switch starts Off (the real app
+  /// does this: people turn on what they want, or follow the first-run guide).
+  ProtectionSettings({this._store, bool startOff = false}) {
+    _setAll(
+      startOff ? const <ProtectionSwitch>{} : _presets[ProtectionPreset.privateMode]!,
+    );
   }
 
   static const String storageKey = 'protection_switches';
@@ -96,6 +99,9 @@ class ProtectionSettings extends ChangeNotifier {
   };
 
   bool isOn(ProtectionSwitch which) => _values[which] ?? false;
+
+  /// True when no protection is switched On.
+  bool get allOff => ProtectionSwitch.values.every((s) => !isOn(s));
 
   void setSwitch(ProtectionSwitch which, bool on) {
     if (isOn(which) == on) return;

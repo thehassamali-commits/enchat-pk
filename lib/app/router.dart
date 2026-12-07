@@ -2,8 +2,10 @@ import 'package:go_router/go_router.dart';
 
 import '../features/auth/auth_screen.dart';
 import '../features/auth/splash_lock_screen.dart';
+import '../features/auth/verify_email_screen.dart';
 import '../features/auth/welcome_screen.dart';
 import '../features/chat/chat_screen.dart';
+import '../features/onboarding/protection_tour_screen.dart';
 import '../features/connect/connect_screen.dart';
 import '../features/conversations/conversations_screen.dart';
 import '../features/profile/profile_screen.dart';
@@ -20,6 +22,16 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/', builder: (context, state) => const SplashLockScreen()),
     GoRoute(path: '/welcome', builder: (context, state) => const WelcomeScreen()),
     GoRoute(path: '/auth', builder: (context, state) => const AuthScreen()),
+    GoRoute(
+      path: '/tour',
+      builder: (context, state) => const ProtectionTourScreen(),
+    ),
+    GoRoute(
+      path: '/verify',
+      builder: (context, state) => VerifyEmailScreen(
+        email: state.uri.queryParameters['email'] ?? '',
+      ),
+    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
           MainShell(navigationShell: navigationShell),

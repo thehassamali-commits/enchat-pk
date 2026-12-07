@@ -100,7 +100,7 @@ class _SafetyCodeScreenState extends State<SafetyCodeScreen> {
   @override
   Widget build(BuildContext context) {
     final info = _info;
-    if (info == null) return _scaffold(SafetyCode.between('you', _handle), real: false);
+    if (info == null) return _scaffold(SafetyCode.between('you', _handle));
     return FutureBuilder<SafetyInfo>(
       future: info,
       builder: (context, snap) {
@@ -127,25 +127,25 @@ class _SafetyCodeScreenState extends State<SafetyCodeScreen> {
         final data = snap.data!;
         return _scaffold(
           SafetyCode.fromDigest(data.digest),
-          real: true,
           changed: data.changed,
         );
       },
     );
   }
 
-  Widget _scaffold(SafetyCode code, {required bool real, bool changed = false}) {
+  Widget _scaffold(SafetyCode code, {bool changed = false}) {
     return Scaffold(
       appBar: AppBar(title: const Text('Safety code')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          InfoBanner(
-            kind: BannerKind.info,
-            text: 'Compare this code with @$_handle in person. If both '
-                'phones show the same numbers, nobody is listening in between.',
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              'Your code with @$_handle',
+              style: TextStyle(fontSize: 14, color: AppColors.muted),
+            ),
           ),
-          const SizedBox(height: 16),
           Semantics(
             label: 'Safety code: ${code.groups.join(', ')}',
             child: ExcludeSemantics(
@@ -189,15 +189,6 @@ class _SafetyCodeScreenState extends State<SafetyCodeScreen> {
             ),
             const SizedBox(height: 16),
           ],
-          InfoBanner(
-            kind: real ? BannerKind.success : BannerKind.warn,
-            text: real
-                ? 'This is the real code, made from the encryption keys of '
-                    'both phones.'
-                : 'Demo code. It is only real when the app runs with the '
-                    'server.',
-          ),
-          const SizedBox(height: 16),
           if (_check == _Check.matches)
             InfoBanner(
               kind: BannerKind.success,

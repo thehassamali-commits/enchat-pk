@@ -10,6 +10,7 @@ import '../../core/format.dart';
 import '../../core/models/conversation.dart';
 import '../../core/ui_state.dart';
 import '../../shared/state_views.dart';
+import '../../shared/widgets/user_avatar.dart';
 
 /// Screen 4: the Chats list. Owner: Abdullah.
 class ConversationsScreen extends StatefulWidget {
@@ -28,6 +29,9 @@ class ConversationsScreen extends StatefulWidget {
 class _ConversationsScreenState extends State<ConversationsScreen> {
   UiState<List<Conversation>> _state = const UiLoading();
   Timer? _poll;
+  final _searchText = TextEditingController();
+  bool _searching = false;
+  bool _onlyUnread = false;
 
   @override
   void initState() {
@@ -42,6 +46,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
   @override
   void dispose() {
     _poll?.cancel();
+    _searchText.dispose();
     super.dispose();
   }
 
@@ -64,37 +69,116 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     }
   }
 
+  List<Conversation> _filtered(List<Conversation> all) {
+    final query = _searchText.text.trim().toLowerCase();
+    return [
+      for (final c in all)
+        if ((!_onlyUnread || c.unread > 0) &&
+            (query.isEmpty ||
+                c.handle.toLowerCase().contains(query) ||
+                c.lastMessage.toLowerCase().contains(query)))
+          c,
+    ];
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searching = !_searching;
+      if (!_searching) _searchText.clear();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Chats'),
+        title: _searching
+            ? TextField(
+                key: const ValueKey('chat-search'),
+                controller: _searchText,
+                autofocus: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  hintText: 'Search chats',
+                  border: InputBorder.none,
+                ),
+              )
+            : const Text(
+                'Enchat',
+                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+              ),
         actions: [
           IconButton(
-            tooltip: 'Meet someone new',
-            icon: const Icon(Icons.person_add_alt_1_outlined),
-            onPressed: () => context.go('/connect'),
+            tooltip: _searching ? 'Close search' : 'Search your chats',
+            icon: Icon(_searching ? Icons.close : Icons.search),
+            onPressed: _toggleSearch,
           ),
         ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const ValueKey('new-chat'),
+        tooltip: 'Connect with a friend',
+        onPressed: () => context.go('/connect'),
+        icon: const Icon(Icons.person_add_alt_1),
+        label: const Text('New chat'),
       ),
       body: UiStateView<List<Conversation>>(
         state: _state,
         onRetry: _load,
         empty: const EmptyView(
           title: 'No chats yet',
-          message: 'Meet someone in person to start. Open the Connect tab.',
+          message: 'Tap "New chat" to connect with a friend.',
           icon: Icons.chat_bubble_outline,
         ),
-        builder: (context, chats) => RefreshIndicator(
-          onRefresh: () => _load(showSpinner: false),
-          child: ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: chats.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 10),
-            itemBuilder: (context, index) =>
-                _ConversationTile(chat: chats[index]),
-          ),
-        ),
+        builder: (context, chats) {
+          final shown = _filtered(chats);
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Row(
+                  children: [
+                    ChoiceChip(
+                      label: const Text('All'),
+                      selected: !_onlyUnread,
+                      onSelected: (_) => setState(() => _onlyUnread = false),
+                    ),
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      label: const Text('Unread'),
+                      selected: _onlyUnread,
+                      onSelected: (_) => setState(() => _onlyUnread = true),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: shown.isEmpty
+                    ? const EmptyView(
+                        title: 'Nothing found',
+                        message: 'Try another search.',
+                        icon: Icons.search_off,
+                      )
+                    : RefreshIndicator(
+                        onRefresh: () => _load(showSpinner: false),
+                        child: ListView.separated(
+                          padding: const EdgeInsets.only(bottom: 88),
+                          itemCount: shown.length,
+                          separatorBuilder: (context, index) => Divider(
+                            height: 1,
+                            indent: 84,
+                            color: AppColors.border,
+                          ),
+                          itemBuilder: (context, index) =>
+                              _ConversationTile(chat: shown[index]),
+                        ),
+                      ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -107,84 +191,79 @@ class _ConversationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // A Card is a Material, so the tap ripple of the ListTile stays visible.
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      color: AppColors.surface,
-      surfaceTintColor: Colors.transparent,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.border),
-      ),
-      child: ListTile(
-        key: ValueKey('chat-${chat.id}'),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        onTap: () => context.push('/chat', extra: chat),
-        leading: CircleAvatar(
-          backgroundColor: AppColors.primarySoft,
-          foregroundColor: AppColors.primary,
-          child: Text(chat.handle.substring(0, 1).toUpperCase()),
-        ),
-        title: Row(
-          children: [
-            Flexible(
-              child: Text(
-                '@${chat.handle}',
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
+    final unread = chat.unread > 0;
+    return ListTile(
+      key: ValueKey('chat-${chat.id}'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      onTap: () => context.push('/chat', extra: chat),
+      leading: UserAvatar(handle: chat.handle, radius: 26),
+      title: Row(
+        children: [
+          Flexible(
+            child: Text(
+              '@${chat.handle}',
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
-            if (chat.verified) ...[
-              const SizedBox(width: 6),
-              const Icon(
-                Icons.verified_user,
-                size: 16,
-                color: AppColors.success,
-                semanticLabel: 'Safety code verified',
-              ),
-            ],
+          ),
+          if (chat.verified) ...[
+            const SizedBox(width: 6),
+            Icon(
+              Icons.verified_user,
+              size: 16,
+              color: AppColors.success,
+              semanticLabel: 'Safety code verified',
+            ),
           ],
-        ),
-        subtitle: Text(
+        ],
+      ),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Text(
           chat.lastMessage,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: AppColors.muted),
+          style: TextStyle(
+            color: unread ? AppColors.text : AppColors.muted,
+            fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
+          ),
         ),
-        trailing: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              formatClock(chat.lastActivity),
-              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+      ),
+      trailing: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            formatClock(chat.lastActivity),
+            style: TextStyle(
+              fontSize: 12,
+              color: unread ? AppColors.primary : AppColors.muted,
+              fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
             ),
-            if (chat.unread > 0) ...[
-              const SizedBox(height: 4),
-              Semantics(
-                label: '${chat.unread} unread',
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '${chat.unread}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
+          ),
+          if (unread) ...[
+            const SizedBox(height: 6),
+            Semantics(
+              label: '${chat.unread} unread',
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '${chat.unread}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }

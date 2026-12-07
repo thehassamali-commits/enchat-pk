@@ -278,7 +278,7 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
             Row(
               children: [
-                const Icon(Icons.lock_outline, size: 12, color: AppColors.muted),
+                Icon(Icons.lock_outline, size: 12, color: AppColors.muted),
                 const SizedBox(width: 4),
                 // Honest label: only the real (Supabase) mode is encrypted.
                 Flexible(
@@ -287,7 +287,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         ? 'End-to-end encrypted'
                         : 'Demo chat. Not encrypted.',
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       color: AppColors.muted,
                     ),
@@ -355,12 +355,12 @@ class _ChatScreenState extends State<ChatScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: Row(
           children: [
-            const Icon(Icons.tune, size: 16, color: AppColors.primary),
+            Icon(Icons.tune, size: 16, color: AppColors.primary),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 _rules.labels.join(' · '),
-                style: const TextStyle(fontSize: 13, color: AppColors.primary),
+                style: TextStyle(fontSize: 13, color: AppColors.primary),
               ),
             ),
             TextButton(
@@ -450,7 +450,7 @@ class _KeyChangedView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.gpp_maybe_outlined, size: 56, color: AppColors.danger),
+            Icon(Icons.gpp_maybe_outlined, size: 56, color: AppColors.danger),
             const SizedBox(height: 16),
             Text(
               message,

@@ -17,7 +17,7 @@ class WelcomeScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
           child: Column(
             children: [
-              const Expanded(
+              Expanded(
                 child: SingleChildScrollView(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

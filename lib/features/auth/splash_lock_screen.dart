@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../app/theme.dart';
 import '../../core/auth/auth_repository.dart';
+import '../../app/app_prefs.dart';
 import '../../core/lock/app_lock_service.dart';
 import '../protection/protection_settings.dart';
 import 'pin_lock_panel.dart';
@@ -53,6 +54,13 @@ class _SplashLockScreenState extends State<SplashLockScreen> {
 
   void _next() {
     final signedIn = _find<AuthRepository>()?.isSignedIn ?? false;
+    // The very first time the app is opened it shows the guide to the
+    // protections (with a Skip button) before anything else.
+    final prefs = _find<AppPrefs>();
+    if (prefs != null && !prefs.tourDone) {
+      context.go('/tour');
+      return;
+    }
     context.go(signedIn ? '/chats' : '/welcome');
   }
 

@@ -104,7 +104,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
     _lastTried = clean;
     _lastTriedAt = now;
     final repo = context.read<ConnectRepository>();
-    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _busy = true;
       _problem = null;
@@ -113,9 +112,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
       await repo.redeem(clean);
       if (!mounted) return;
       setState(() => _busy = false);
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Connected! Your new chat is in Chats.')),
-      );
       _typed.clear();
       final done = widget.onConnected;
       if (done != null) {
@@ -148,12 +144,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const InfoBanner(
-            kind: BannerKind.info,
-            text: 'Connect only when you are together. '
-                'Show your code, or scan theirs.',
-          ),
-          const SizedBox(height: 16),
           SegmentedButton<int>(
             segments: const [
               ButtonSegment(
@@ -232,15 +222,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
               Text(
                 'Works once, until ${formatClock(made.expiresAt)}.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.muted),
+                style: TextStyle(color: AppColors.muted),
               ),
             ],
-            const SizedBox(height: 16),
-            const InfoBanner(
-              kind: BannerKind.warn,
-              text: 'Show this only to the person in front of you. '
-                  'Anyone who scans it first can connect with you.',
-            ),
             const SizedBox(height: 16),
             SecondaryButton(label: 'Make a new code', onPressed: _makeCode),
           ],
@@ -269,7 +253,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
         if (_busy)
           const Center(child: CircularProgressIndicator())
         else
-          const Text(
+          Text(
             'Point the camera at your friend\'s code.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted),
@@ -279,13 +263,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
           InfoBanner(kind: BannerKind.danger, text: _problem!),
         ],
         const SizedBox(height: 20),
-        if (meetOnly)
-          const InfoBanner(
-            kind: BannerKind.success,
-            text: 'Meet to connect only is On. On this phone you can connect '
-                'only by scanning. Change this in the Protection tab.',
-          )
-        else
+        if (!meetOnly)
           Form(
             key: _formKey,
             child: Column(

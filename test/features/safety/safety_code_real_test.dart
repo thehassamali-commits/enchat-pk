@@ -105,7 +105,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('19054'), findsOneWidget);
-    expect(find.textContaining('real code'), findsOneWidget);
 
     await tester.tap(find.text('Codes match, mark as verified'));
     await tester.pumpAndSettle();

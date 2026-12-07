@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/app_prefs.dart';
 import '../../app/theme.dart';
 import '../../core/auth/auth_repository.dart';
 import '../../core/format.dart';
@@ -9,6 +10,7 @@ import '../../core/lock/panic_wiper.dart';
 import '../../core/lock/unlock_log.dart';
 import '../../shared/widgets/app_buttons.dart';
 import '../../shared/widgets/setting_widgets.dart';
+import '../../shared/widgets/user_avatar.dart';
 import '../protection/protection_settings.dart';
 import 'unlock_attempt.dart';
 
@@ -26,12 +28,6 @@ class ProfileScreen extends StatelessWidget {
     } catch (_) {
       return null;
     }
-  }
-
-  String _initials(String? handle) {
-    final name = (handle ?? '').replaceAll('@', '').trim();
-    if (name.isEmpty) return '?';
-    return name.substring(0, name.length >= 2 ? 2 : 1).toUpperCase();
   }
 
   Future<bool> _confirm(
@@ -156,6 +152,49 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
+  Widget _themeRow(AppPrefs prefs) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.dark_mode_outlined),
+              SizedBox(width: 16),
+              Text('Theme', style: TextStyle(fontSize: 16)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<AppThemeMode>(
+              key: const ValueKey('theme-mode'),
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment<AppThemeMode>(
+                  value: AppThemeMode.system,
+                  label: Text('Phone'),
+                ),
+                ButtonSegment<AppThemeMode>(
+                  value: AppThemeMode.light,
+                  label: Text('Light'),
+                ),
+                ButtonSegment<AppThemeMode>(
+                  value: AppThemeMode.dark,
+                  label: Text('Dark'),
+                ),
+              ],
+              selected: {prefs.themeMode},
+              onSelectionChanged: (selection) =>
+                  prefs.setThemeMode(selection.first),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = _find<AuthRepository>(context);
@@ -163,17 +202,19 @@ class ProfileScreen extends StatelessWidget {
     final email = auth?.email;
     final log = _find<UnlockLog?>(context, watch: true);
     final settings = _find<ProtectionSettings>(context, watch: true);
+    final prefs = _find<AppPrefs>(context, watch: true);
 
     return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Settings',
+          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+        ),
+      ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            const Text(
-              'Me',
-              style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -183,18 +224,8 @@ class ProfileScreen extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: AppColors.primarySoft,
-                    child: Text(
-                      _initials(handle),
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
+                  UserAvatar(handle: handle ?? '?', radius: 34),
+                  const SizedBox(width: 16),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,15 +234,16 @@ class ProfileScreen extends StatelessWidget {
                           handle == null ? 'Not signed in' : '@$handle',
                           key: const ValueKey('profile-handle'),
                           style: const TextStyle(
-                            fontSize: 18,
+                            fontSize: 20,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
+                        const SizedBox(height: 2),
                         Text(
                           email ?? '',
                           key: const ValueKey('profile-email'),
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: AppColors.muted),
+                          style: TextStyle(color: AppColors.muted),
                         ),
                       ],
                     ),
@@ -219,16 +251,28 @@ class ProfileScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SectionLabel('Unlock attempts'),
-            SettingGroup(children: _attemptTiles(log, settings)),
-            const SectionLabel('Appearance and devices'),
-            const SettingGroup(
+            if (prefs != null) ...[
+              const SectionLabel('Appearance'),
+              SettingGroup(children: [_themeRow(prefs)]),
+            ],
+            const SectionLabel('Privacy and security'),
+            SettingGroup(
               children: [
                 ListTile(
-                  leading: Icon(Icons.dark_mode_outlined),
-                  title: Text('Theme'),
-                  trailing: Text('Light'),
+                  key: const ValueKey('open-protection'),
+                  leading: const Icon(Icons.shield_outlined),
+                  title: const Text('Protection Center'),
+                  subtitle: const Text('Lock, screenshots, idle blur'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.go('/protection'),
                 ),
+              ],
+            ),
+            const SectionLabel('Unlock attempts'),
+            SettingGroup(children: _attemptTiles(log, settings)),
+            const SectionLabel('Devices'),
+            const SettingGroup(
+              children: [
                 ListTile(
                   leading: Icon(Icons.smartphone_outlined),
                   title: Text('This phone'),
