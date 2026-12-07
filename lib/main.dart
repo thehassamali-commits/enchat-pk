@@ -4,8 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'app/app_prefs.dart';
 import 'app/router.dart';
-import 'app/theme.dart';
+import 'app/theme_host.dart';
 import 'core/auth/auth_repository.dart';
 import 'core/auth/mock_auth_repository.dart';
 import 'core/auth/supabase_auth_repository.dart';
@@ -36,8 +37,12 @@ Future<void> main() async {
 
   // Small settings kept on the phone (switch positions, verified friends).
   final store = await SharedPrefsKeyValueStore.open();
-  final settings = ProtectionSettings(store: store);
+  // Every protection starts Off; people turn on what they want (or follow the
+  // first-run guide).
+  final settings = ProtectionSettings(store: store, startOff: true);
   await settings.load();
+  final prefs = AppPrefs(store: store);
+  await prefs.load();
   final verified = VerifiedContacts(store);
   await verified.load();
 
@@ -132,6 +137,7 @@ Future<void> main() async {
       chatRepository: chatRepository,
       connectRepository: connectRepository,
       protectionSettings: settings,
+      prefs: prefs,
       verifiedContacts: verified,
       e2ee: e2ee,
       appLock: appLock,
@@ -151,6 +157,7 @@ class EnchatApp extends StatelessWidget {
     ChatRepository? chatRepository,
     ConnectRepository? connectRepository,
     ProtectionSettings? protectionSettings,
+    AppPrefs? prefs,
     VerifiedContacts? verifiedContacts,
     this.e2ee,
     this.appLock,
@@ -159,6 +166,7 @@ class EnchatApp extends StatelessWidget {
   })  : chatRepository = chatRepository ?? MockChatRepository(),
         connectRepository = connectRepository ?? MockConnectRepository(),
         protectionSettings = protectionSettings ?? ProtectionSettings(),
+        prefs = prefs ?? AppPrefs(tourSeen: true),
         verifiedContacts =
             verifiedContacts ?? VerifiedContacts(MemoryKeyValueStore());
 
@@ -166,6 +174,7 @@ class EnchatApp extends StatelessWidget {
   final ChatRepository chatRepository;
   final ConnectRepository connectRepository;
   final ProtectionSettings protectionSettings;
+  final AppPrefs prefs;
   final VerifiedContacts verifiedContacts;
 
   /// Null in demo mode (no encryption there).
@@ -192,19 +201,23 @@ class EnchatApp extends StatelessWidget {
         ChangeNotifierProvider<ProtectionSettings>.value(
           value: protectionSettings,
         ),
+        ChangeNotifierProvider<AppPrefs>.value(value: prefs),
         ChangeNotifierProvider<VerifiedContacts>.value(
           value: verifiedContacts,
         ),
       ],
-      child: MaterialApp.router(
-        title: 'enchat.pk',
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(),
-        routerConfig: appRouter,
-        builder: (context, child) => LockGate(
-          lock: appLock,
-          settings: protectionSettings,
-          child: child ?? const SizedBox.shrink(),
+      child: ThemeHost(
+        prefs: prefs,
+        builder: (context, theme) => MaterialApp.router(
+          title: 'Enchat',
+          debugShowCheckedModeBanner: false,
+          theme: theme,
+          routerConfig: appRouter,
+          builder: (context, child) => LockGate(
+            lock: appLock,
+            settings: protectionSettings,
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );

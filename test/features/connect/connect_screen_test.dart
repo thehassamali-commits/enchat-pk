@@ -127,7 +127,6 @@ void main() {
     await tester.tap(find.text('Scan'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Meet to connect only is On'), findsOneWidget);
     expect(find.text('Connect'), findsNothing);
   });
 

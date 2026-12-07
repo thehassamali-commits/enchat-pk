@@ -15,7 +15,7 @@ class SectionLabel extends StatelessWidget {
       padding: const EdgeInsets.only(top: 16, bottom: 8),
       child: Text(
         text.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
           letterSpacing: 0.6,
@@ -36,7 +36,7 @@ class SettingGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i++) {
-      if (i > 0) rows.add(const Divider(height: 1, color: AppColors.border));
+      if (i > 0) rows.add(Divider(height: 1, color: AppColors.border));
       rows.add(children[i]);
     }
     return Material(
@@ -44,7 +44,7 @@ class SettingGroup extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.border),
       ),
       child: Column(children: rows),
     );
@@ -82,7 +82,7 @@ class SettingSwitchRow extends StatelessWidget {
       ),
       subtitle: Text(
         description,
-        style: const TextStyle(fontSize: 14, color: AppColors.muted),
+        style: TextStyle(fontSize: 14, color: AppColors.muted),
       ),
     );
   }

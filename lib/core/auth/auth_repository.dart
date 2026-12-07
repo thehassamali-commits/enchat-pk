@@ -8,6 +8,12 @@ class AuthFailure implements Exception {
   String toString() => message;
 }
 
+/// Raised when someone logs in before typing the code that was emailed to them.
+class EmailNotConfirmedFailure extends AuthFailure {
+  const EmailNotConfirmedFailure()
+      : super('Confirm your email first. Enter the code we sent you.');
+}
+
 /// The only thing screens know about sign in. Screens never talk to
 /// Supabase directly: they talk to this, so we can swap the fake (mock)
 /// version for the real one without touching any screen.
@@ -29,6 +35,12 @@ abstract class AuthRepository {
   });
 
   Future<void> logIn({required String email, required String password});
+
+  /// Finishes sign up with the code from the email. Signs the person in.
+  Future<void> verifyEmailCode({required String email, required String code});
+
+  /// Sends a new code to the same email.
+  Future<void> resendEmailCode(String email);
 
   Future<void> logOut();
 }

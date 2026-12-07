@@ -114,11 +114,6 @@ class _RulesPanelScreenState extends State<RulesPanelScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const InfoBanner(
-            kind: BannerKind.info,
-            text: 'These rules are for the next message you send. '
-                'Your friend does not choose them.',
-          ),
           const SectionLabel('When it is read'),
           SettingGroup(
             children: [
@@ -157,7 +152,7 @@ class _RulesPanelScreenState extends State<RulesPanelScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'How many times your friend can open this message.',
             style: TextStyle(fontSize: 13, color: AppColors.muted),
           ),
@@ -205,16 +200,17 @@ class _RulesPanelScreenState extends State<RulesPanelScreen> {
             const SizedBox(height: 8),
             Text(
               'Sealed until ${formatWhen(sealed)}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w600,
                 color: AppColors.primary,
               ),
             ),
           ],
           const SizedBox(height: 20),
-          InfoBanner(
-            kind: BannerKind.success,
-            text: 'In plain words: ${_rules.summary}',
+          Text(
+            _rules.summary,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 14, height: 1.4, color: AppColors.muted),
           ),
           const SizedBox(height: 20),
           PrimaryButton(

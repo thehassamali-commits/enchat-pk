@@ -123,7 +123,7 @@ class _PinLockPanelState extends State<PinLockPanel> {
                 color: Colors.white,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.shield_outlined,
                 size: 48,
                 color: AppColors.primary,

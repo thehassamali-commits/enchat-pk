@@ -31,7 +31,17 @@ def foreground(mono=False):
     col = (0,0,0,255) if mono else (255,255,255,255)
     solid = Image.new("RGBA", (S,S), col)
     out = Image.composite(solid, out, a)
-    return out
+    # make the art smaller and centre it (art spans y 246..806, centre 526)
+    f = 0.74
+    n = int(S * f)
+    small = out.resize((n, n), Image.LANCZOS)
+    canvas = Image.new("RGBA", (S, S), (255,255,255,0))
+    cx = S // 2
+    cy = int(S * 0.5)
+    # shift so that the art centre (526/1024 of the canvas) lands on the middle
+    art_cy = 526.0 / 1024.0 * n
+    canvas.paste(small, (cx - n // 2, int(cy - art_cy)), small)
+    return canvas
 
 def background():
     # diagonal gradient 3B82F6 -> 1E40AF

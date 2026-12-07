@@ -1,3 +1,4 @@
+import 'package:enchat_pk/app/app_prefs.dart';
 import 'package:enchat_pk/app/router.dart';
 import 'package:enchat_pk/core/auth/mock_auth_repository.dart';
 import 'package:enchat_pk/core/crypto/key_store.dart';
@@ -41,5 +42,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('pin-key-1')), findsOneWidget);
     expect(find.textContaining('1234'), findsNothing);
+  });
+
+  testWidgets('the first time the app opens it shows the guide with Skip',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    appRouter.go('/');
+
+    final prefs = AppPrefs();
+    await tester.pumpWidget(
+      EnchatApp(
+        authRepository: MockAuthRepository(delay: Duration.zero),
+        prefs: prefs,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome to Enchat'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('tour-skip')));
+    await tester.pumpAndSettle();
+    expect(prefs.tourDone, isTrue);
+    expect(find.text('Chat that follows your rules.'), findsOneWidget);
   });
 }

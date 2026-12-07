@@ -58,6 +58,38 @@ class SupabaseAuthRepository implements AuthRepository {
         password: password,
       );
     } on AuthException catch (e) {
+      if (e.message.toLowerCase().contains('not confirmed')) {
+        throw const EmailNotConfirmedFailure();
+      }
+      throw AuthFailure(_friendly(e));
+    }
+  }
+
+  @override
+  Future<void> verifyEmailCode({
+    required String email,
+    required String code,
+  }) async {
+    try {
+      await _client.auth.verifyOTP(
+        email: email.trim(),
+        token: code.trim(),
+        type: OtpType.signup,
+      );
+    } on AuthException catch (e) {
+      final text = e.message.toLowerCase();
+      if (text.contains('rate limit') || text.contains('security purposes')) {
+        throw const AuthFailure('Too many tries. Wait a little and try again.');
+      }
+      throw const AuthFailure('That code is wrong or expired. Try again.');
+    }
+  }
+
+  @override
+  Future<void> resendEmailCode(String email) async {
+    try {
+      await _client.auth.resend(type: OtpType.signup, email: email.trim());
+    } on AuthException catch (e) {
       throw AuthFailure(_friendly(e));
     }
   }
@@ -73,7 +105,7 @@ class SupabaseAuthRepository implements AuthRepository {
       return 'That email is already used';
     }
     if (text.contains('invalid login')) return 'Wrong email or password';
-    if (text.contains('rate limit')) {
+    if (text.contains('rate limit') || text.contains('security purposes')) {
       return 'Too many tries. Wait a little and try again.';
     }
     return 'Something went wrong. Try again.';

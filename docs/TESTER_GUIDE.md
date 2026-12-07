@@ -1,4 +1,4 @@
-# Enchat 1.0.0: guide for the testing team
+# Enchat 1.1.0: guide for the testing team
 
 Enchat is a private one-to-one chat app. The person who sends a message sets rules
 on it, and the server enforces them: it can disappear after reading, open only a
@@ -6,21 +6,25 @@ limited number of times, or stay sealed until a chosen time. Messages are
 end-to-end encrypted.
 
 ## Install (Android only)
-1. Download `Enchat-v1.0.0.apk` from the Releases page of
+1. Download `Enchat-v1.1.0.apk` from the Releases page of
    https://github.com/thehassamali-commits/enchat-pk
 2. Open the file on the phone. If asked, allow "Install unknown apps" for your
    browser or file manager.
 3. Open **Enchat**. You need **two phones (or two people)**: one is A, one is B.
 
-## What is in 1.0.0
-Sign up and login; connecting with a one-time code or QR; encrypted chat; message
+## What is in 1.1.0
+Sign up with an emailed code, and login; a first-run guide to the protections (with Skip); light and dark theme; a WhatsApp-style Chats list with search; connecting with a one-time code or QR; encrypted chat; message
 rules (disappear after reading, open limit, sealed until); safety code check;
 app lock with a 4 digit PIN, wait time after wrong PINs and a panic PIN; block
 screenshots; hide chats when idle; unlock attempt log; log out everywhere.
 
 ## Things to try
+**First time you open the app**
+- A short guide explains each protection. Try Skip, and try turning some on. Every protection starts Off.
+- Settings > Theme: Phone, Light or Dark.
+
 **Account and connect**
-- Sign up on A and B with different emails and handles. Try a handle that is taken.
+- Sign up on A and B with different **real emails you can open** and different handles. The app shows "Check your email": type the code from the email. Try a wrong code, and "Send a new code". Try a handle that is taken.
 - Log out and in. Try a wrong password.
 - A shows a connect code, B types it or scans the QR. Try the same code twice.
 - Type 5 wrong codes: the next try should say "Too many wrong codes".
@@ -54,12 +58,13 @@ phone clock, use two accounts on one phone.
 - Another camera can still photograph the screen.
 - A 4 digit PIN has 10 000 combinations. The waiting time is what protects it.
 - Android only.
+- No "Sign in with Google" yet.
 
 ## How to report a problem
 Send one message per problem to the group:
 ```
 Phone model and Android version:
-App version: 1.0.0
+App version: 1.1.0
 What I did (steps):
 What I expected:
 What happened:

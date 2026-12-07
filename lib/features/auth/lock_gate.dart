@@ -169,7 +169,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
             ),
           ),
         if (_covered)
-          const Positioned.fill(
+          Positioned.fill(
             child: ColoredBox(
               key: ValueKey('privacy-cover'),
               color: AppColors.primary,

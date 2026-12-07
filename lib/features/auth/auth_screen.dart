@@ -78,7 +78,15 @@ class _AuthScreenState extends State<AuthScreen> {
         );
       }
       if (!mounted) return;
-      context.go('/chats');
+      if (_isLogin || repo.isSignedIn) {
+        context.go('/chats');
+      } else {
+        // The server wants the emailed code first.
+        context.go(_verifyPath());
+      }
+    } on EmailNotConfirmedFailure {
+      if (!mounted) return;
+      context.go(_verifyPath());
     } on AuthFailure catch (e) {
       if (!mounted) return;
       setState(() {
@@ -93,6 +101,9 @@ class _AuthScreenState extends State<AuthScreen> {
       });
     }
   }
+
+  String _verifyPath() =>
+      '/verify?email=${Uri.encodeQueryComponent(_email.text.trim())}';
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +182,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   onPressed: _submit,
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'We never see your messages. If you forget your password, '
                   'old chats cannot be recovered.',
                   textAlign: TextAlign.center,

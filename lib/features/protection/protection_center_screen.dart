@@ -53,20 +53,6 @@ const Map<ProtectionSwitch, _SwitchInfo> _info = {
 class ProtectionCenterScreen extends StatelessWidget {
   const ProtectionCenterScreen({super.key});
 
-  String _levelText(ProtectionPreset? preset) {
-    switch (preset) {
-      case ProtectionPreset.everyday:
-        return 'Everyday: light protection. Strangers cannot message you.';
-      case ProtectionPreset.privateMode:
-        return 'Private: a good balance. Your chats are hidden from strangers '
-            'and screenshots are blocked.';
-      case ProtectionPreset.maximum:
-        return 'Maximum: every protection is on. The app locks and hides chats.';
-      case null:
-        return 'Custom: you chose your own mix of switches.';
-    }
-  }
-
   /// The app lock service, or null in demo mode and in tests.
   /// [watch] is true only while building; inside button callbacks it must be
   /// false (Provider forbids listening there).
@@ -182,11 +168,6 @@ class ProtectionCenterScreen extends StatelessWidget {
                 },
               ),
             ),
-            const SizedBox(height: 12),
-            InfoBanner(
-              kind: preset == null ? BannerKind.info : BannerKind.success,
-              text: _levelText(preset),
-            ),
             const SectionLabel('Who can reach you'),
             SettingGroup(
               children: [_row(context, settings, ProtectionSwitch.meetToConnectOnly)],
@@ -211,12 +192,6 @@ class ProtectionCenterScreen extends StatelessWidget {
             const SectionLabel('Activity'),
             SettingGroup(
               children: [_row(context, settings, ProtectionSwitch.unlockLog)],
-            ),
-            const SizedBox(height: 16),
-            const InfoBanner(
-              kind: BannerKind.warn,
-              text: 'What this cannot stop: someone photographing your screen '
-                  'with another camera.',
             ),
           ],
         ),
