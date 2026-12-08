@@ -78,3 +78,10 @@ so use another phone's camera):
 - Press and hold a message to select; Delete for me / Delete for everyone; Select all.
 - Three dots > Clear chat.
 - If the app says "Could not reach the server", switch between Wi-Fi and mobile data.
+
+## New in 1.3.0 (please test)
+- New chat > search a friend by handle or full email > Add. They accept from the
+  bell icon. You can chat only after that.
+- Settings > Change profile picture; check your friend sees it.
+- Settings > "Let people find me" Off: you cannot be found.
+- Settings > Delete my account (use a spare account!).

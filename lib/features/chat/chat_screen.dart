@@ -592,6 +592,7 @@ class _ChatScreenState extends State<ChatScreen> {
         children: [
           UserAvatar(
             handle: chat.handle,
+            imageUrl: chat.avatarUrl,
             radius: 18,
           ),
           const SizedBox(width: 10),

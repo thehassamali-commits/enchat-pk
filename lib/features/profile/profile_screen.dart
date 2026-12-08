@@ -4,10 +4,12 @@ import 'package:provider/provider.dart';
 
 import '../../app/app_prefs.dart';
 import '../../app/theme.dart';
+import '../../core/account/account_repository.dart';
 import '../../core/auth/auth_repository.dart';
 import '../../core/format.dart';
 import '../../core/lock/panic_wiper.dart';
 import '../../core/lock/unlock_log.dart';
+import '../../core/social/social_repository.dart';
 import '../../shared/widgets/app_buttons.dart';
 import '../../shared/widgets/setting_widgets.dart';
 import '../../shared/widgets/user_avatar.dart';
@@ -19,8 +21,149 @@ import 'unlock_attempt.dart';
 /// The name and email come from the signed-in account. The unlock attempts are
 /// the real list kept by the app lock. Without them (demo mode, tests) the
 /// screen shows demo values.
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  String? _avatarUrl;
+  bool _hasPicture = false;
+  bool _discoverable = true;
+  bool _loaded = false;
+  bool _busy = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loaded) return;
+    _loaded = true;
+    _loadAccount();
+  }
+
+  /// Loads my picture and the "Let people find me" switch. Errors are
+  /// ignored: the screen just shows the defaults.
+  Future<void> _loadAccount() async {
+    final account = _find<AccountRepository>(context);
+    final social = _find<SocialRepository>(context);
+    final meetOnly = _find<ProtectionSettings>(context)
+            ?.isOn(ProtectionSwitch.meetToConnectOnly) ??
+        false;
+    try {
+      final url = await account?.avatarUrl();
+      if (mounted && url != null) {
+        setState(() {
+          _avatarUrl = url;
+          _hasPicture = true;
+        });
+      }
+    } catch (_) {}
+    if (social == null) return;
+    try {
+      var on = await social.discoverable();
+      // "Meet to connect only" means nobody finds me by search.
+      if (meetOnly && on) {
+        await social.setDiscoverable(false);
+        on = false;
+      }
+      if (mounted) setState(() => _discoverable = on);
+    } on SocialFailure {
+      // Keep the default.
+    }
+  }
+
+  void _say(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _changePhoto() async {
+    final account = _find<AccountRepository>(context);
+    final picker = _find<PhotoPicker>(context);
+    if (account == null || picker == null || _busy) return;
+    try {
+      final bytes = await picker.pick();
+      if (bytes == null || !mounted) return;
+      setState(() => _busy = true);
+      final url = await account.uploadAvatar(bytes);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _avatarUrl = url;
+        _hasPicture = true;
+      });
+    } on AccountFailure catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _say(e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _say('Could not open your pictures.');
+    }
+  }
+
+  Future<void> _removePhoto() async {
+    final account = _find<AccountRepository>(context);
+    if (account == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await account.removeAvatar();
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _avatarUrl = null;
+        _hasPicture = false;
+      });
+    } on AccountFailure catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _say(e.message);
+    }
+  }
+
+  Future<void> _setDiscoverable(bool on) async {
+    final social = _find<SocialRepository>(context);
+    if (social == null) return;
+    final before = _discoverable;
+    setState(() => _discoverable = on);
+    try {
+      await social.setDiscoverable(on);
+    } on SocialFailure catch (e) {
+      if (!mounted) return;
+      setState(() => _discoverable = before);
+      _say(e.message);
+    }
+  }
+
+  /// Deletes the account for good, after the person types DELETE.
+  Future<void> _deleteAccount(BuildContext context) async {
+    final account = _find<AccountRepository>(context);
+    final wiper = _find<PanicWiper?>(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => const _DeleteAccountDialog(),
+    );
+    if (ok != true || !context.mounted) return;
+    if (account == null) {
+      _say('Nothing to delete in demo mode.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await account.deleteAccount();
+    } on AccountFailure catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _say(e.message);
+      return;
+    }
+    // The account is gone: also forget the secret key on this phone.
+    await wiper?.wipe();
+    if (!context.mounted) return;
+    context.go('/welcome');
+  }
 
   T? _find<T>(BuildContext context, {bool watch = false}) {
     try {
@@ -224,7 +367,33 @@ class ProfileScreen extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  UserAvatar(handle: handle ?? '?', radius: 34),
+                  GestureDetector(
+                    key: const ValueKey('avatar-tap'),
+                    onTap: _changePhoto,
+                    child: Stack(
+                      children: [
+                        UserAvatar(
+                          handle: handle ?? '?',
+                          imageUrl: _avatarUrl,
+                          radius: 34,
+                        ),
+                        if (_find<PhotoPicker>(context) != null)
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: CircleAvatar(
+                              radius: 11,
+                              backgroundColor: AppColors.primary,
+                              child: const Icon(
+                                Icons.camera_alt,
+                                size: 13,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
@@ -251,6 +420,48 @@ class ProfileScreen extends StatelessWidget {
                 ],
               ),
             ),
+            if (_find<AccountRepository>(context) != null ||
+                _find<SocialRepository>(context) != null) ...[
+              const SectionLabel('Profile'),
+              SettingGroup(
+                children: [
+                  if (_find<PhotoPicker>(context) != null)
+                    ListTile(
+                      key: const ValueKey('change-photo'),
+                      leading: const Icon(Icons.photo_camera_outlined),
+                      title: const Text('Change profile picture'),
+                      subtitle: const Text('Your friends can see it.'),
+                      trailing: _busy
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.chevron_right),
+                      onTap: _changePhoto,
+                    ),
+                  if (_hasPicture)
+                    ListTile(
+                      key: const ValueKey('remove-photo'),
+                      leading: const Icon(Icons.hide_image_outlined),
+                      title: const Text('Remove profile picture'),
+                      onTap: _removePhoto,
+                    ),
+                  if (_find<SocialRepository>(context) != null)
+                    SwitchListTile(
+                      key: const ValueKey('discoverable-switch'),
+                      secondary: const Icon(Icons.person_search_outlined),
+                      title: const Text('Let people find me'),
+                      subtitle: const Text(
+                        'People can find you by handle or email and send a '
+                        'friend request.',
+                      ),
+                      value: _discoverable,
+                      onChanged: _setDiscoverable,
+                    ),
+                ],
+              ),
+            ],
             if (prefs != null) ...[
               const SectionLabel('Appearance'),
               SettingGroup(children: [_themeRow(prefs)]),
@@ -290,9 +501,76 @@ class ProfileScreen extends StatelessWidget {
               label: 'Erase all chats on this phone',
               onPressed: () => _erase(context),
             ),
+            const SizedBox(height: 12),
+            DangerButton(
+              label: 'Delete my account',
+              onPressed: _busy ? null : () => _deleteAccount(context),
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Asks the person to type DELETE before the account is erased.
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _field = TextEditingController();
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = _field.text.trim() == 'DELETE';
+    return AlertDialog(
+      title: const Text('Delete your account?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'This erases your account, your chats and every message in them, '
+            'for you AND for your friends. It cannot be undone.',
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            key: const ValueKey('delete-confirm-field'),
+            controller: _field,
+            autocorrect: false,
+            enableSuggestions: false,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'Type DELETE to confirm',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          key: const ValueKey('delete-confirm'),
+          onPressed: ready ? () => Navigator.of(context).pop(true) : null,
+          child: Text(
+            'Delete forever',
+            style: TextStyle(color: ready ? AppColors.danger : null),
+          ),
+        ),
+      ],
     );
   }
 }

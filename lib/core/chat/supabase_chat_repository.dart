@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../avatar_url.dart';
 import '../crypto/e2ee_service.dart';
 import '../crypto/message_crypto.dart';
 import '../models/chat_message.dart';
@@ -22,6 +23,7 @@ Conversation conversationFromRow(
     lastMessage: hasMessages ? 'Encrypted message' : 'No messages yet',
     lastActivity: DateTime.parse(row['last_at'] as String).toLocal(),
     verified: verified,
+    avatarUrl: avatarUrlFor(row['other_avatar'] as String?),
   );
 }
 
