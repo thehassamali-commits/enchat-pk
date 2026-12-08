@@ -1,3 +1,4 @@
+import 'message_payload.dart';
 import 'message_rules.dart';
 
 /// One message inside a chat.
@@ -13,6 +14,7 @@ class ChatMessage {
     this.needsOpen = false,
     this.gone = false,
     this.openCount = 0,
+    this.deleted = false,
   });
 
   final String id;
@@ -34,6 +36,15 @@ class ChatMessage {
 
   /// How many times the receiver opened it.
   final int openCount;
+
+  /// The sender deleted it for everybody (shown as a short note).
+  final bool deleted;
+
+  /// The words and the optional quote, read from the (decrypted) text.
+  MessagePayload get payload => MessagePayload.decode(text);
+
+  /// Just the words, without the hidden quote data.
+  String get shownText => payload.text;
 
   /// A message from the other person that is still sealed.
   /// (The sender always sees their own message.)
@@ -65,6 +76,7 @@ class ChatMessage {
       needsOpen: needsOpen ?? this.needsOpen,
       gone: gone ?? this.gone,
       openCount: openCount ?? this.openCount,
+      deleted: deleted,
     );
   }
 }

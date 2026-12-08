@@ -1,11 +1,13 @@
 import '../models/chat_message.dart';
 import '../models/conversation.dart';
+import '../models/message_payload.dart';
 import '../models/message_rules.dart';
+import 'chat_eraser.dart';
 import 'chat_repository.dart';
 
 /// Demo data kept in memory. Used for screens, tests and demo mode.
 /// Nothing here is encrypted: it never leaves the phone.
-class MockChatRepository implements ChatRepository {
+class MockChatRepository implements ChatRepository, ChatEraser {
   MockChatRepository({
     this.delay = const Duration(milliseconds: 300),
     this.empty = false,
@@ -161,10 +163,49 @@ class MockChatRepository implements ChatRepository {
     );
     _messages.putIfAbsent(conversationId, () => []).add(message);
     _conversations[index] = _conversations[index].copyWith(
-      lastMessage: clean,
+      lastMessage: MessagePayload.decode(clean).text,
       lastActivity: now,
       unread: 0,
     );
     return message;
+  }
+
+  @override
+  Future<void> deleteForMe(
+    String conversationId,
+    List<String> messageIds,
+  ) async {
+    await Future<void>.delayed(delay);
+    _messages[conversationId]?.removeWhere((m) => messageIds.contains(m.id));
+  }
+
+  @override
+  Future<void> deleteForEveryone(
+    String conversationId,
+    List<String> messageIds,
+  ) async {
+    await Future<void>.delayed(delay);
+    final list = _messages[conversationId];
+    if (list == null) return;
+    for (var i = 0; i < list.length; i++) {
+      final m = list[i];
+      if (m.fromMe && messageIds.contains(m.id)) {
+        list[i] = ChatMessage(
+          id: m.id,
+          conversationId: m.conversationId,
+          text: '',
+          fromMe: true,
+          sentAt: m.sentAt,
+          gone: true,
+          deleted: true,
+        );
+      }
+    }
+  }
+
+  @override
+  Future<void> clearChat(String conversationId) async {
+    await Future<void>.delayed(delay);
+    _messages[conversationId]?.clear();
   }
 }

@@ -71,3 +71,10 @@ What happened:
 Screenshot or video (note: with "Block screenshots" on, screenshots are black,
 so use another phone's camera):
 ```
+
+## New in 1.2.0 (please test)
+- Reply to a message (swipe right, or press and hold > Reply).
+- Emoji button next to the message box.
+- Press and hold a message to select; Delete for me / Delete for everyone; Select all.
+- Three dots > Clear chat.
+- If the app says "Could not reach the server", switch between Wi-Fi and mobile data.
