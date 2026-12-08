@@ -6,6 +6,7 @@ import '../models/chat_message.dart';
 import '../models/conversation.dart';
 import '../models/message_rules.dart';
 import '../verified_contacts.dart';
+import 'chat_eraser.dart';
 import 'chat_repository.dart';
 
 /// Turns one row of `my_conversations()` into a [Conversation].
@@ -42,6 +43,7 @@ ChatMessage messageFromFetchRow(
     needsOpen: (row['needs_open'] as bool?) ?? false,
     gone: row['gone_at'] != null,
     openCount: (row['open_count'] as int?) ?? 0,
+    deleted: (row['deleted'] as bool?) ?? false,
     rules: MessageRules(
       disappearAfterReading:
           (row['disappear_after_reading'] as bool?) ?? false,
@@ -57,7 +59,7 @@ ChatMessage messageFromFetchRow(
 /// ([E2eeService]). The database only ever holds scrambled text and enforces
 /// the rules (migration 004): who may read, sealed time, open limit,
 /// disappear after reading.
-class SupabaseChatRepository implements ChatRepository {
+class SupabaseChatRepository implements ChatRepository, ChatEraser {
   SupabaseChatRepository(
     this._client, {
     required this._e2ee,
@@ -197,6 +199,51 @@ class SupabaseChatRepository implements ChatRepository {
       );
     } on DecryptFailure {
       return 'This message could not be decrypted.';
+    }
+  }
+
+  @override
+  Future<void> deleteForMe(
+    String conversationId,
+    List<String> messageIds,
+  ) async {
+    try {
+      await _client.rpc(
+        'hide_messages',
+        params: {'p_conn': conversationId, 'p_ids': messageIds},
+      );
+    } catch (_) {
+      throw const ChatFailure(
+        'Could not delete. Check your internet and try again.',
+      );
+    }
+  }
+
+  @override
+  Future<void> deleteForEveryone(
+    String conversationId,
+    List<String> messageIds,
+  ) async {
+    try {
+      await _client.rpc(
+        'delete_messages_for_everyone',
+        params: {'p_conn': conversationId, 'p_ids': messageIds},
+      );
+    } catch (_) {
+      throw const ChatFailure(
+        'Could not delete. Check your internet and try again.',
+      );
+    }
+  }
+
+  @override
+  Future<void> clearChat(String conversationId) async {
+    try {
+      await _client.rpc('clear_chat', params: {'p_conn': conversationId});
+    } catch (_) {
+      throw const ChatFailure(
+        'Could not clear the chat. Check your internet and try again.',
+      );
     }
   }
 }
