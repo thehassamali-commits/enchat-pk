@@ -6,6 +6,8 @@ import '../features/auth/verify_email_screen.dart';
 import '../features/auth/welcome_screen.dart';
 import '../features/chat/chat_screen.dart';
 import '../features/onboarding/protection_tour_screen.dart';
+import '../features/people/find_people_screen.dart';
+import '../features/people/requests_screen.dart';
 import '../features/connect/connect_screen.dart';
 import '../features/conversations/conversations_screen.dart';
 import '../features/profile/profile_screen.dart';
@@ -61,6 +63,11 @@ final GoRouter appRouter = GoRouter(
           ),
         ]),
       ],
+    ),
+    GoRoute(path: '/find', builder: (context, state) => const FindPeopleScreen()),
+    GoRoute(
+      path: '/requests',
+      builder: (context, state) => const RequestsScreen(),
     ),
     GoRoute(path: '/chat', builder: (context, state) => const ChatScreen()),
     GoRoute(path: '/rules', builder: (context, state) => const RulesPanelScreen()),

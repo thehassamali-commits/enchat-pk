@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.0
+- Find people by handle (first 3 letters or more) or by exact email.
+- Friend requests: finding someone does not start a chat. Send a request; the
+  chat starts only after they accept. Bell icon on the Chats screen shows
+  waiting requests (Accept, Decline, Cancel).
+- Settings > "Let people find me" switch. "Meet to connect only" (Protection)
+  switches it off and hides the search.
+- Search is limited to 30 per 10 minutes.
+- Profile picture (Settings > Change profile picture). Friends see it in the
+  Chats list and in the chat.
+- Delete my account (Settings): erases the account, the chats and all messages
+  for both people. Needs typing DELETE.
+- Needs migrations 007, 008, 009 and the new package `image_picker`
+  (`docs/UPDATE_1_3.md`).
+
 ## 1.2.0
 - New chat screen: friendly header with avatar, day labels (Today, Yesterday),
   rounded bubbles, dark-theme colours.

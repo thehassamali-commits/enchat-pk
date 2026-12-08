@@ -7,6 +7,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app/app_prefs.dart';
 import 'app/router.dart';
 import 'app/theme_host.dart';
+import 'core/account/account_repository.dart';
+import 'core/account/image_picker_photo_picker.dart';
+import 'core/account/mock_account_repository.dart';
+import 'core/account/supabase_account_repository.dart';
 import 'core/auth/auth_repository.dart';
 import 'core/auth/mock_auth_repository.dart';
 import 'core/auth/supabase_auth_repository.dart';
@@ -26,6 +30,9 @@ import 'core/lock/app_lock_service.dart';
 import 'core/lock/panic_wiper.dart';
 import 'core/lock/screen_guard.dart';
 import 'core/lock/unlock_log.dart';
+import 'core/social/mock_social_repository.dart';
+import 'core/social/social_repository.dart';
+import 'core/social/supabase_social_repository.dart';
 import 'core/storage/key_value_store.dart';
 import 'core/storage/shared_prefs_store.dart';
 import 'core/verified_contacts.dart';
@@ -67,6 +74,8 @@ Future<void> main() async {
   final AuthRepository authRepository;
   final ChatRepository chatRepository;
   final ConnectRepository connectRepository;
+  final SocialRepository socialRepository;
+  final AccountRepository accountRepository;
   E2eeService? e2ee;
   if (AppConfig.useSupabase) {
     await Supabase.initialize(
@@ -119,10 +128,16 @@ Future<void> main() async {
       verified: verified,
     );
     connectRepository = SupabaseConnectRepository(client);
+    socialRepository = SupabaseSocialRepository(client);
+    accountRepository = SupabaseAccountRepository(client);
   } else {
     authRepository = MockAuthRepository();
-    chatRepository = MockChatRepository();
+    final demoChats = MockChatRepository();
+    chatRepository = demoChats;
     connectRepository = MockConnectRepository();
+    socialRepository =
+        MockSocialRepository(onFriendAdded: demoChats.addConversation);
+    accountRepository = MockAccountRepository();
     wiper = PanicWiper(
       secrets: secrets,
       store: store,
@@ -136,6 +151,9 @@ Future<void> main() async {
       authRepository: authRepository,
       chatRepository: chatRepository,
       connectRepository: connectRepository,
+      socialRepository: socialRepository,
+      accountRepository: accountRepository,
+      photoPicker: ImagePickerPhotoPicker(),
       protectionSettings: settings,
       prefs: prefs,
       verifiedContacts: verified,
@@ -156,6 +174,9 @@ class EnchatApp extends StatelessWidget {
     required this.authRepository,
     ChatRepository? chatRepository,
     ConnectRepository? connectRepository,
+    this.socialRepository,
+    this.accountRepository,
+    this.photoPicker,
     ProtectionSettings? protectionSettings,
     AppPrefs? prefs,
     VerifiedContacts? verifiedContacts,
@@ -173,6 +194,12 @@ class EnchatApp extends StatelessWidget {
   final AuthRepository authRepository;
   final ChatRepository chatRepository;
   final ConnectRepository connectRepository;
+
+  /// Finding people, friend requests, profile picture. Null in tests that do
+  /// not need them: those screens then hide the related buttons.
+  final SocialRepository? socialRepository;
+  final AccountRepository? accountRepository;
+  final PhotoPicker? photoPicker;
   final ProtectionSettings protectionSettings;
   final AppPrefs prefs;
   final VerifiedContacts verifiedContacts;
@@ -193,6 +220,12 @@ class EnchatApp extends StatelessWidget {
         Provider<AuthRepository>.value(value: authRepository),
         Provider<ChatRepository>.value(value: chatRepository),
         Provider<ConnectRepository>.value(value: connectRepository),
+        if (socialRepository != null)
+          Provider<SocialRepository>.value(value: socialRepository!),
+        if (accountRepository != null)
+          Provider<AccountRepository>.value(value: accountRepository!),
+        if (photoPicker != null)
+          Provider<PhotoPicker>.value(value: photoPicker!),
         Provider<E2eeService?>.value(value: e2ee),
         Provider<SafetyKeys?>.value(value: e2ee),
         ChangeNotifierProvider<AppLockService?>.value(value: appLock),

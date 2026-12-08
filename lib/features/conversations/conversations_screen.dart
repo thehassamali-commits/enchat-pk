@@ -8,9 +8,12 @@ import '../../app/theme.dart';
 import '../../core/chat/chat_repository.dart';
 import '../../core/format.dart';
 import '../../core/models/conversation.dart';
+import '../../core/safe_read.dart';
+import '../../core/social/social_repository.dart';
 import '../../core/ui_state.dart';
 import '../../shared/state_views.dart';
 import '../../shared/widgets/user_avatar.dart';
+import '../protection/protection_settings.dart';
 
 /// Screen 4: the Chats list. Owner: Abdullah.
 class ConversationsScreen extends StatefulWidget {
@@ -32,6 +35,9 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
   final _searchText = TextEditingController();
   bool _searching = false;
   bool _onlyUnread = false;
+
+  /// Friend requests waiting for my answer (shown on the bell).
+  int _requestCount = 0;
 
   @override
   void initState() {
@@ -67,6 +73,28 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       if (!mounted || quiet) return;
       setState(() => _state = UiError(e.message));
     }
+    await _loadRequestCount();
+  }
+
+  /// How many friend requests wait for me. Errors are ignored: the bell just
+  /// keeps its old number.
+  Future<void> _loadRequestCount() async {
+    final social = maybeRead<SocialRepository>(context);
+    if (social == null) return;
+    try {
+      final list = await social.requests();
+      if (!mounted) return;
+      final n = list.where((r) => r.incoming).length;
+      if (n != _requestCount) setState(() => _requestCount = n);
+    } on SocialFailure {
+      // Keep the old number.
+    }
+  }
+
+  Future<void> _openRequests() async {
+    await context.push('/requests');
+    if (!mounted) return;
+    await _load(showSpinner: false);
   }
 
   List<Conversation> _filtered(List<Conversation> all) {
@@ -90,6 +118,12 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final social = maybeRead<SocialRepository>(context);
+    final meetOnly = maybeWatch<ProtectionSettings>(context)
+            ?.isOn(ProtectionSwitch.meetToConnectOnly) ??
+        false;
+    final canFind = social != null && !meetOnly;
+
     return Scaffold(
       appBar: AppBar(
         title: _searching
@@ -110,6 +144,17 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                 style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
               ),
         actions: [
+          if (canFind)
+            IconButton(
+              key: const ValueKey('requests-button'),
+              tooltip: 'Friend requests',
+              icon: Badge(
+                isLabelVisible: _requestCount > 0,
+                label: Text('$_requestCount'),
+                child: const Icon(Icons.notifications_none),
+              ),
+              onPressed: _openRequests,
+            ),
           IconButton(
             tooltip: _searching ? 'Close search' : 'Search your chats',
             icon: Icon(_searching ? Icons.close : Icons.search),
@@ -119,8 +164,8 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         key: const ValueKey('new-chat'),
-        tooltip: 'Connect with a friend',
-        onPressed: () => context.go('/connect'),
+        tooltip: canFind ? 'Find a friend' : 'Connect with a friend',
+        onPressed: () => canFind ? context.push('/find') : context.go('/connect'),
         icon: const Icon(Icons.person_add_alt_1),
         label: const Text('New chat'),
       ),
@@ -129,7 +174,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         onRetry: _load,
         empty: const EmptyView(
           title: 'No chats yet',
-          message: 'Tap "New chat" to connect with a friend.',
+          message: 'Tap "New chat" to find a friend.',
           icon: Icons.chat_bubble_outline,
         ),
         builder: (context, chats) {
@@ -196,7 +241,11 @@ class _ConversationTile extends StatelessWidget {
       key: ValueKey('chat-${chat.id}'),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       onTap: () => context.push('/chat', extra: chat),
-      leading: UserAvatar(handle: chat.handle, radius: 26),
+      leading: UserAvatar(
+        handle: chat.handle,
+        imageUrl: chat.avatarUrl,
+        radius: 26,
+      ),
       title: Row(
         children: [
           Flexible(

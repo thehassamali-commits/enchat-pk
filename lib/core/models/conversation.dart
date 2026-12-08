@@ -7,6 +7,7 @@ class Conversation {
     required this.lastActivity,
     this.unread = 0,
     this.verified = false,
+    this.avatarUrl,
   });
 
   final String id;
@@ -19,6 +20,9 @@ class Conversation {
 
   /// True after both people compared their safety codes.
   final bool verified;
+
+  /// The friend's profile picture, or null.
+  final String? avatarUrl;
 
   Conversation copyWith({
     String? lastMessage,
@@ -33,6 +37,7 @@ class Conversation {
       lastActivity: lastActivity ?? this.lastActivity,
       unread: unread ?? this.unread,
       verified: verified ?? this.verified,
+      avatarUrl: avatarUrl,
     );
   }
 }

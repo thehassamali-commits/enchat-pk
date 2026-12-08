@@ -101,6 +101,19 @@ class MockChatRepository implements ChatRepository, ChatEraser {
     _secrets['m-e'] = 'Read it once, then it is gone.';
   }
 
+  /// Demo: a new friend (accepted request) gets a chat.
+  void addConversation(String handle) {
+    if (_conversations.any((c) => c.handle == handle)) return;
+    _conversations.add(
+      Conversation(
+        id: 'chat-$handle',
+        handle: handle,
+        lastMessage: 'No messages yet',
+        lastActivity: _clock(),
+      ),
+    );
+  }
+
   @override
   Future<List<Conversation>> conversations() async {
     await Future<void>.delayed(delay);
