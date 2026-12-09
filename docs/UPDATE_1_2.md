@@ -12,6 +12,6 @@
    - Delete for everyone (only your own messages): your friend sees
      "This message was deleted".
    - Menu (three dots) > Clear chat.
-   - Smiley button: emojis. Tune button: message rules.
+   - Tune button: message rules. (Emojis: use your phone keyboard.)
 4. Old phones that still run 1.1.0 keep working, but cannot show deleted
    notes until they update.

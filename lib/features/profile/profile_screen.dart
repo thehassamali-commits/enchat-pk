@@ -9,6 +9,7 @@ import '../../core/auth/auth_repository.dart';
 import '../../core/format.dart';
 import '../../core/lock/panic_wiper.dart';
 import '../../core/lock/unlock_log.dart';
+import '../../core/notifications/push_service.dart';
 import '../../core/social/social_repository.dart';
 import '../../shared/widgets/app_buttons.dart';
 import '../../shared/widgets/setting_widgets.dart';
@@ -152,6 +153,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
     setState(() => _busy = true);
     try {
+      await _find<PushService>(context)?.forget();
       await account.deleteAccount();
     } on AccountFailure catch (e) {
       if (!mounted) return;
@@ -207,7 +209,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       message: 'You will need to log in again on this phone.',
       action: 'Log out',
     );
-    if (!ok) return;
+    if (!ok || !context.mounted) return;
+    // Stop notifications for this account on this phone first.
+    final push = _find<PushService>(context);
+    if (push != null) await push.forget();
     await repo.logOut();
     if (!context.mounted) return;
     context.go('/auth?mode=login');
@@ -346,6 +351,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final log = _find<UnlockLog?>(context, watch: true);
     final settings = _find<ProtectionSettings>(context, watch: true);
     final prefs = _find<AppPrefs>(context, watch: true);
+    final push = _find<PushService>(context, watch: true);
 
     return Scaffold(
       appBar: AppBar(
@@ -421,7 +427,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             if (_find<AccountRepository>(context) != null ||
-                _find<SocialRepository>(context) != null) ...[
+                _find<SocialRepository>(context) != null ||
+                push != null) ...[
               const SectionLabel('Profile'),
               SettingGroup(
                 children: [
@@ -458,6 +465,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       value: _discoverable,
                       onChanged: _setDiscoverable,
+                    ),
+                  if (push != null && push.available)
+                    SwitchListTile(
+                      key: const ValueKey('notifications-switch'),
+                      secondary: const Icon(Icons.notifications_none),
+                      title: const Text('Notifications'),
+                      subtitle: const Text(
+                        'Tell me about new messages and friend requests. '
+                        'The message itself is never shown.',
+                      ),
+                      value: push.enabled,
+                      onChanged: push.setEnabled,
                     ),
                 ],
               ),

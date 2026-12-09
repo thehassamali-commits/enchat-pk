@@ -214,10 +214,8 @@ class SupabaseChatRepository implements ChatRepository, ChatEraser {
         'hide_messages',
         params: {'p_conn': conversationId, 'p_ids': messageIds},
       );
-    } catch (_) {
-      throw const ChatFailure(
-        'Could not delete. Check your internet and try again.',
-      );
+    } catch (e) {
+      throw _eraseFailure(e, 'Could not delete.');
     }
   }
 
@@ -231,10 +229,8 @@ class SupabaseChatRepository implements ChatRepository, ChatEraser {
         'delete_messages_for_everyone',
         params: {'p_conn': conversationId, 'p_ids': messageIds},
       );
-    } catch (_) {
-      throw const ChatFailure(
-        'Could not delete. Check your internet and try again.',
-      );
+    } catch (e) {
+      throw _eraseFailure(e, 'Could not delete.');
     }
   }
 
@@ -242,10 +238,18 @@ class SupabaseChatRepository implements ChatRepository, ChatEraser {
   Future<void> clearChat(String conversationId) async {
     try {
       await _client.rpc('clear_chat', params: {'p_conn': conversationId});
-    } catch (_) {
-      throw const ChatFailure(
-        'Could not clear the chat. Check your internet and try again.',
-      );
+    } catch (e) {
+      throw _eraseFailure(e, 'Could not clear the chat.');
     }
+  }
+
+  /// A server answer is not "no internet": show what the server said, so a
+  /// missing migration or a permission problem can be found quickly.
+  ChatFailure _eraseFailure(Object e, String start) {
+    if (e is PostgrestException) {
+      final code = e.code == null ? '' : ' (${e.code})';
+      return ChatFailure('$start The server said: ${e.message}$code');
+    }
+    return ChatFailure('$start Check your internet and try again.');
   }
 }

@@ -19,6 +19,7 @@ class PanicWiper {
     required this._signOut,
     this._clearVerified,
     this._forgetKeys,
+    this._forgetPush,
   });
 
   final KeyStore _secrets;
@@ -26,6 +27,9 @@ class PanicWiper {
   final Future<void> Function() _signOut;
   final Future<void> Function()? _clearVerified;
   final void Function()? _forgetKeys;
+
+  /// Stops notifications for this account on this phone.
+  final Future<void> Function()? _forgetPush;
 
   Future<void> wipe() async {
     // Each step is tried even if an earlier one failed.
@@ -41,6 +45,8 @@ class PanicWiper {
         ? _store.remove('verified_contacts')
         : _clearVerified());
     _forgetKeys?.call();
+    final forgetPush = _forgetPush;
+    if (forgetPush != null) await attempt(forgetPush);
     await attempt(_signOut);
   }
 }
