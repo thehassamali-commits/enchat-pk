@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 
 /// All the colours of one look. There is a light one and a dark one.
 class AppPalette {
@@ -139,5 +141,13 @@ ThemeData buildTheme([AppPalette palette = AppPalette.light]) {
       indicatorColor: palette.primarySoft,
     ),
     dialogTheme: DialogThemeData(backgroundColor: palette.surface),
+    // The slide transition keeps the old screen visible while the new one
+    // comes in, so no black window shows through between two screens.
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      },
+    ),
   );
 }

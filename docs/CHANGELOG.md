@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+- Phone notifications (Firebase): new message, new friend request, request
+  accepted. They never show the message text.
+- Settings > Notifications switch. Logging out, "Erase all chats" and the panic
+  PIN also stop notifications for that account on that phone.
+- Needs Firebase + Supabase setup: `docs/FIREBASE_SETUP.md`.
+
 ## 1.3.0
 - Find people by handle (first 3 letters or more) or by exact email.
 - Friend requests: finding someone does not start a chat. Send a request; the
@@ -20,7 +27,7 @@
   rounded bubbles, dark-theme colours.
 - Reply to a message: swipe it to the right, or press and hold, then Reply.
   The quote travels inside the encrypted text, so the server cannot see it.
-- Emoji panel (smiley button next to the box).
+- Emojis: use your phone keyboard (Gboard etc.); the app has no emoji panel of its own.
 - Buttons explain themselves: tooltips on every button, and an empty chat shows
   a short guide (no popups).
 - Delete messages: press and hold to select (one, several, or Select all),

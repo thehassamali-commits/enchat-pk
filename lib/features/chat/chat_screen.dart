@@ -18,7 +18,6 @@ import '../../core/ui_state.dart';
 import '../../shared/state_views.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../protection/protection_settings.dart';
-import 'emoji_panel.dart';
 import 'message_bubble.dart';
 
 /// Screen 6: one chat. Owner: Abdullah.
@@ -60,8 +59,6 @@ class _ChatScreenState extends State<ChatScreen> {
   ReplyRef? _replyTo;
   String _replyWho = '';
 
-  bool _showEmoji = false;
-
   /// Texts the person opened in THIS visit. They live only in memory: leaving
   /// the chat forgets them, and opening again costs another open (the server
   /// counts every open).
@@ -81,9 +78,6 @@ class _ChatScreenState extends State<ChatScreen> {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    _focus.addListener(() {
-      if (_focus.hasFocus && _showEmoji) setState(() => _showEmoji = false);
-    });
     _chat = widget.conversation ?? _fromRouter();
     if (_chat != null) {
       _load();
@@ -274,7 +268,6 @@ class _ChatScreenState extends State<ChatScreen> {
         snippet: ReplyRef.shorten(_shown(m).shownText),
         byAuthor: m.fromMe,
       );
-      _showEmoji = false;
     });
     _focus.requestFocus();
   }
@@ -417,47 +410,6 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  void _insertEmoji(String emoji) {
-    final v = _input.value;
-    final sel = v.selection;
-    final start = sel.isValid ? sel.start : v.text.length;
-    final end = sel.isValid ? sel.end : v.text.length;
-    final text = v.text.replaceRange(start, end, emoji);
-    _input.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: start + emoji.length),
-    );
-  }
-
-  void _emojiBackspace() {
-    final v = _input.value;
-    if (v.text.isEmpty) return;
-    final sel = v.selection;
-    final end = sel.isValid ? sel.start : v.text.length;
-    if (end <= 0) return;
-    final runes = v.text.substring(0, end).runes.toList();
-    // An emoji can end with an invisible mark: remove it with the emoji.
-    while (runes.isNotEmpty && (runes.last == 0xFE0F || runes.last == 0x200D)) {
-      runes.removeLast();
-    }
-    if (runes.isNotEmpty) runes.removeLast();
-    final cut = String.fromCharCodes(runes);
-    _input.value = TextEditingValue(
-      text: cut + v.text.substring(end),
-      selection: TextSelection.collapsed(offset: cut.length),
-    );
-  }
-
-  void _toggleEmoji() {
-    if (_showEmoji) {
-      setState(() => _showEmoji = false);
-      _focus.requestFocus();
-    } else {
-      _focus.unfocus();
-      setState(() => _showEmoji = true);
-    }
-  }
-
   String _dayLabel(DateTime d) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -507,13 +459,10 @@ class _ChatScreenState extends State<ChatScreen> {
     final selecting = _selected.isNotEmpty;
 
     return PopScope(
-      canPop: !selecting && !_showEmoji,
+      canPop: !selecting,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        setState(() {
-          _selected.clear();
-          _showEmoji = false;
-        });
+        setState(() => _selected.clear());
       },
       child: Scaffold(
         backgroundColor: AppColors.chatBg,
@@ -574,11 +523,6 @@ class _ChatScreenState extends State<ChatScreen> {
               if (_replyTo != null) _replyStrip(),
               if (!_rules.isDefault) _rulesStrip(),
               _composer(privateKeyboard),
-              if (_showEmoji)
-                EmojiPanel(
-                  onPick: _insertEmoji,
-                  onBackspace: _emojiBackspace,
-                ),
             ],
           ),
         ),
@@ -795,17 +739,7 @@ class _ChatScreenState extends State<ChatScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            IconButton(
-              key: const ValueKey('emoji-button'),
-              tooltip: _showEmoji ? 'Keyboard' : 'Emojis',
-              icon: Icon(
-                _showEmoji
-                    ? Icons.keyboard_outlined
-                    : Icons.emoji_emotions_outlined,
-                color: AppColors.muted,
-              ),
-              onPressed: _toggleEmoji,
-            ),
+            const SizedBox(width: 8),
             Expanded(
               child: TextField(
                 key: const ValueKey('message-field'),
@@ -929,7 +863,6 @@ class _FirstHints extends StatelessWidget {
             const SizedBox(height: 16),
             row(Icons.tune, 'The tune button sets rules for ONE message: '
                 'disappear after reading, open limit, or sealed until a time.'),
-            row(Icons.emoji_emotions_outlined, 'The smiley opens emojis.'),
             row(Icons.swipe_right_alt, 'Swipe a message to the right to reply.'),
             row(Icons.touch_app_outlined,
                 'Press and hold a message to select, copy or delete it.'),

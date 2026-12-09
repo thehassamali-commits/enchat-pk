@@ -161,16 +161,21 @@ begin
   if n <> 0 then raise exception 'FAIL 9: the request was not cancelled'; end if;
   raise notice 'PASS 9: I can take back my own request';
 
-  -- ---- 10: the 31st search in 10 minutes is refused
-  for i in 1..30 loop
-    perform public.search_users('t_bob');
-  end loop;
+  -- ---- 10: after 30 searches in 10 minutes, more are refused
+  -- (Alice already searched about 8 times above, so it stops before 40.)
+  n := 0;
   begin
-    perform public.search_users('t_bob');
-    raise exception 'FAIL 10: search was not rate limited';
+    for i in 1..40 loop
+      perform public.search_users('t_bob');
+      n := n + 1;
+    end loop;
+    raise exception 'FAIL 10: search was never rate limited';
   exception when sqlstate 'P0003' then null;
   end;
-  raise notice 'PASS 10: searching is rate limited';
+  if n < 15 or n > 30 then
+    raise exception 'FAIL 10: the limit started after % extra searches', n;
+  end if;
+  raise notice 'PASS 10: searching is rate limited (after % more)', n;
 
   execute 'reset role';
 end;

@@ -150,14 +150,24 @@ class MessageBubble extends StatelessWidget {
           ),
           border: mine ? null : Border.all(color: AppColors.border),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Align(alignment: Alignment.centerLeft, child: content),
-            const SizedBox(height: 3),
-            Text(caption, style: TextStyle(color: captionColor, fontSize: 11)),
-          ],
+        // IntrinsicWidth makes the box only as wide as its words (like
+        // WhatsApp), up to the maximum width set above.
+        child: IntrinsicWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Align(alignment: Alignment.centerLeft, child: content),
+              const SizedBox(height: 3),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  caption,
+                  style: TextStyle(color: captionColor, fontSize: 11),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

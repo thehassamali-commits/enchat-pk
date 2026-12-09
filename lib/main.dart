@@ -27,6 +27,8 @@ import 'core/crypto/message_crypto.dart';
 import 'core/crypto/secure_key_store.dart';
 import 'core/crypto/supabase_public_key_directory.dart';
 import 'core/lock/app_lock_service.dart';
+import 'core/notifications/firebase_push_service.dart';
+import 'core/notifications/push_service.dart';
 import 'core/lock/panic_wiper.dart';
 import 'core/lock/screen_guard.dart';
 import 'core/lock/unlock_log.dart';
@@ -77,6 +79,7 @@ Future<void> main() async {
   final SocialRepository socialRepository;
   final AccountRepository accountRepository;
   E2eeService? e2ee;
+  PushService? push;
   if (AppConfig.useSupabase) {
     await Supabase.initialize(
       url: AppConfig.supabaseUrl,
@@ -99,7 +102,18 @@ Future<void> main() async {
       crypto: crypto,
     );
     e2ee = service;
+
+    // Notifications (optional: needs the Firebase values in env.json).
+    final firebasePush = FirebasePushService(
+      client: client,
+      store: store,
+      onOpen: (route) => appRouter.go(route),
+    );
+    await firebasePush.init();
+    push = firebasePush;
+
     wiper = PanicWiper(
+      forgetPush: firebasePush.forget,
       secrets: secrets,
       store: store,
       signOut: () => client.auth.signOut(scope: SignOutScope.global),
@@ -116,9 +130,15 @@ Future<void> main() async {
       }
     }
 
-    if (client.auth.currentSession != null) unawaited(publishKey());
+    if (client.auth.currentSession != null) {
+      unawaited(publishKey());
+      unawaited(firebasePush.signedIn());
+    }
     client.auth.onAuthStateChange.listen((state) {
-      if (state.session != null) unawaited(publishKey());
+      if (state.session != null) {
+        unawaited(publishKey());
+        unawaited(firebasePush.signedIn());
+      }
     });
 
     authRepository = SupabaseAuthRepository(client);
@@ -154,6 +174,7 @@ Future<void> main() async {
       socialRepository: socialRepository,
       accountRepository: accountRepository,
       photoPicker: ImagePickerPhotoPicker(),
+      pushService: push,
       protectionSettings: settings,
       prefs: prefs,
       verifiedContacts: verified,
@@ -177,6 +198,7 @@ class EnchatApp extends StatelessWidget {
     this.socialRepository,
     this.accountRepository,
     this.photoPicker,
+    this.pushService,
     ProtectionSettings? protectionSettings,
     AppPrefs? prefs,
     VerifiedContacts? verifiedContacts,
@@ -200,6 +222,9 @@ class EnchatApp extends StatelessWidget {
   final SocialRepository? socialRepository;
   final AccountRepository? accountRepository;
   final PhotoPicker? photoPicker;
+
+  /// Phone notifications. Null in demo mode and tests.
+  final PushService? pushService;
   final ProtectionSettings protectionSettings;
   final AppPrefs prefs;
   final VerifiedContacts verifiedContacts;
@@ -226,6 +251,8 @@ class EnchatApp extends StatelessWidget {
           Provider<AccountRepository>.value(value: accountRepository!),
         if (photoPicker != null)
           Provider<PhotoPicker>.value(value: photoPicker!),
+        if (pushService != null)
+          ChangeNotifierProvider<PushService>.value(value: pushService!),
         Provider<E2eeService?>.value(value: e2ee),
         Provider<SafetyKeys?>.value(value: e2ee),
         ChangeNotifierProvider<AppLockService?>.value(value: appLock),

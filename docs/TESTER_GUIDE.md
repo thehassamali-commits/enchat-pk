@@ -74,7 +74,7 @@ so use another phone's camera):
 
 ## New in 1.2.0 (please test)
 - Reply to a message (swipe right, or press and hold > Reply).
-- Emoji button next to the message box.
+- Emojis come from your phone keyboard.
 - Press and hold a message to select; Delete for me / Delete for everyone; Select all.
 - Three dots > Clear chat.
 - If the app says "Could not reach the server", switch between Wi-Fi and mobile data.
@@ -85,3 +85,8 @@ so use another phone's camera):
 - Settings > Change profile picture; check your friend sees it.
 - Settings > "Let people find me" Off: you cannot be found.
 - Settings > Delete my account (use a spare account!).
+
+## New in 1.4.0 (please test)
+- Allow notifications when Android asks. Close the app; ask a friend to message
+  you: you should see "Enchat: New message". Tap it to open the app.
+- Settings > Notifications switch Off/On.

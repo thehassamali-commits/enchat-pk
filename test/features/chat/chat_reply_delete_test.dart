@@ -140,23 +140,10 @@ void main() {
     expect(find.text('1 selected'), findsNothing);
   });
 
-  testWidgets('the emoji panel types an emoji into the box', (tester) async {
+  testWidgets('a short message gets a small bubble', (tester) async {
     await _open(tester);
-    expect(find.byKey(const ValueKey('emoji-panel')), findsNothing);
-
-    await tester.tap(find.byKey(const ValueKey('emoji-button')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('emoji-panel')), findsOneWidget);
-
-    await tester.tap(find.text('😀').first);
-    await tester.pump();
-    final field = tester.widget<TextField>(
-      find.byKey(const ValueKey('message-field')),
-    );
-    expect(field.controller!.text, '😀');
-
-    await tester.tap(find.byKey(const ValueKey('emoji-backspace')));
-    await tester.pump();
-    expect(field.controller!.text, isEmpty);
+    final box = tester.getSize(find.byKey(const ValueKey('bubble-m-a')));
+    final screen = tester.getSize(find.byType(Scaffold).first);
+    expect(box.width, lessThan(screen.width * 0.7));
   });
 }
