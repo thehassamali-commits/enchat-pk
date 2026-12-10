@@ -43,4 +43,17 @@ abstract class AuthRepository {
   Future<void> resendEmailCode(String email);
 
   Future<void> logOut();
+
+  /// Opens the Google sign in. The person comes back to the app through a
+  /// link; [googleSignedIn] then fires.
+  Future<void> signInWithGoogle();
+
+  /// Fires when a Google sign in has finished and the person is signed in.
+  Stream<void> get googleSignedIn;
+
+  /// True when this account came from Google and still has a temporary handle.
+  Future<bool> needsHandle();
+
+  /// Saves the handle the person picked (only once per account).
+  Future<void> chooseHandle(String handle);
 }

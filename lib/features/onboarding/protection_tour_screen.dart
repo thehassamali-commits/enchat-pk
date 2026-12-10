@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../app/app_prefs.dart';
 import '../../app/theme.dart';
 import '../../core/auth/auth_repository.dart';
+import '../auth/after_sign_in.dart';
 import '../../core/lock/app_lock_service.dart';
 import '../../shared/widgets/app_buttons.dart';
 import '../protection/pin_setup_screen.dart';
@@ -129,10 +130,13 @@ class _ProtectionTourScreenState extends State<ProtectionTourScreen> {
 
   Future<void> _finish() async {
     final prefs = _find<AppPrefs>();
-    final signedIn = _find<AuthRepository>()?.isSignedIn ?? false;
+    final auth = _find<AuthRepository>();
+    final signedIn = auth?.isSignedIn ?? false;
     await prefs?.markTourDone();
     if (!mounted) return;
-    context.go(signedIn ? '/chats' : '/welcome');
+    final target = signedIn ? await routeAfterSignIn(auth!) : '/welcome';
+    if (!mounted) return;
+    context.go(target);
   }
 
   void _next() {

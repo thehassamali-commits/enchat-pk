@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'auth_repository.dart';
 
 /// A fake backend for building screens and for tests.
@@ -20,6 +22,8 @@ class MockAuthRepository implements AuthRepository {
   bool _signedIn = false;
   String? _email;
   String? _handle;
+  bool _needsHandle = false;
+  final StreamController<void> _google = StreamController<void>.broadcast();
 
   static const Set<String> _takenHandles = {
     'hassam',
@@ -94,7 +98,35 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
+  Stream<void> get googleSignedIn => _google.stream;
+
+  @override
+  Future<void> signInWithGoogle() async {
+    await Future<void>.delayed(delay);
+    _signedIn = true;
+    _email = 'google.user@gmail.com';
+    _handle = 'user3fa9c1d2';
+    _needsHandle = true;
+    _google.add(null);
+  }
+
+  @override
+  Future<bool> needsHandle() async => _signedIn && _needsHandle;
+
+  @override
+  Future<void> chooseHandle(String handle) async {
+    await Future<void>.delayed(delay);
+    final value = handle.trim().toLowerCase();
+    if (_takenHandles.contains(value)) {
+      throw const AuthFailure('That handle is taken. Try another.');
+    }
+    _handle = value;
+    _needsHandle = false;
+  }
+
+  @override
   Future<void> logOut() async {
+    _needsHandle = false;
     _signedIn = false;
     _email = null;
     _handle = null;

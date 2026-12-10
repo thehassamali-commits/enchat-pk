@@ -8,6 +8,11 @@ class AppConfig {
   static const String supabaseAnonKey =
       String.fromEnvironment('SUPABASE_ANON_KEY');
 
+  // Google sign in: the Client ID of the WEB OAuth client (see
+  // docs/GOOGLE_SETUP.md). Empty = the Google button says it is not set up.
+  static const String googleWebClientId =
+      String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
+
   static bool get useSupabase =>
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 

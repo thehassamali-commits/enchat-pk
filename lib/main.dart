@@ -141,7 +141,10 @@ Future<void> main() async {
       }
     });
 
-    authRepository = SupabaseAuthRepository(client);
+    authRepository = SupabaseAuthRepository(
+      client,
+      googleWebClientId: AppConfig.googleWebClientId,
+    );
     chatRepository = SupabaseChatRepository(
       client,
       e2ee: service,

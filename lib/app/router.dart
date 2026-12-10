@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 
 import '../features/auth/auth_screen.dart';
+import '../features/auth/choose_handle_screen.dart';
 import '../features/auth/splash_lock_screen.dart';
 import '../features/auth/verify_email_screen.dart';
 import '../features/auth/welcome_screen.dart';
@@ -24,6 +25,10 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/', builder: (context, state) => const SplashLockScreen()),
     GoRoute(path: '/welcome', builder: (context, state) => const WelcomeScreen()),
     GoRoute(path: '/auth', builder: (context, state) => const AuthScreen()),
+    GoRoute(
+      path: '/choose-handle',
+      builder: (context, state) => const ChooseHandleScreen(),
+    ),
     GoRoute(
       path: '/tour',
       builder: (context, state) => const ProtectionTourScreen(),

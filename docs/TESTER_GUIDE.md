@@ -58,7 +58,7 @@ phone clock, use two accounts on one phone.
 - Another camera can still photograph the screen.
 - A 4 digit PIN has 10 000 combinations. The waiting time is what protects it.
 - Android only.
-- No "Sign in with Google" yet.
+- Sign in with Google is available (v1.5): test it from Welcome > Sign up > Continue with Google.
 
 ## How to report a problem
 Send one message per problem to the group:
