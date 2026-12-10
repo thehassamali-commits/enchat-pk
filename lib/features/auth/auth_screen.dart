@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +10,7 @@ import '../../core/validators.dart';
 import '../../shared/widgets/app_buttons.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/setting_widgets.dart';
+import 'after_sign_in.dart';
 
 /// Screen 3: Sign up and Log in. Owner: Abdullah.
 class AuthScreen extends StatefulWidget {
@@ -25,6 +28,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   bool _isLogin = false;
   bool _modeRead = false;
+  StreamSubscription<void>? _googleSub;
   bool _busy = false;
   String? _error;
   String? _handleError;
@@ -37,11 +41,17 @@ class _AuthScreenState extends State<AuthScreen> {
       _modeRead = true;
       final mode = GoRouterState.of(context).uri.queryParameters['mode'];
       _isLogin = mode == 'login';
+      // The person comes back from Google through a link: then we move on.
+      _googleSub = context
+          .read<AuthRepository>()
+          .googleSignedIn
+          .listen((_) => _afterGoogle());
     }
   }
 
   @override
   void dispose() {
+    _googleSub?.cancel();
     _email.dispose();
     _password.dispose();
     _handle.dispose();
@@ -100,6 +110,38 @@ class _AuthScreenState extends State<AuthScreen> {
         _error = 'Could not reach the server. Check your connection and try again.';
       });
     }
+  }
+
+  Future<void> _google() async {
+    final repo = context.read<AuthRepository>();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await repo.signInWithGoogle();
+      if (!mounted) return;
+      setState(() => _busy = false);
+    } on AuthFailure catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'Could not open Google. Check your connection and try again.';
+      });
+    }
+  }
+
+  Future<void> _afterGoogle() async {
+    final repo = context.read<AuthRepository>();
+    final target = await routeAfterSignIn(repo);
+    if (!mounted) return;
+    context.go(target);
   }
 
   String _verifyPath() =>
@@ -180,6 +222,11 @@ class _AuthScreenState extends State<AuthScreen> {
                   label: _isLogin ? 'Log in' : 'Create account',
                   loading: _busy,
                   onPressed: _submit,
+                ),
+                const SizedBox(height: 12),
+                SecondaryButton(
+                  label: 'Continue with Google',
+                  onPressed: _busy ? null : _google,
                 ),
                 const SizedBox(height: 12),
                 Text(

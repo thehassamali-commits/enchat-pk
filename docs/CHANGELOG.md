@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+- "Continue with Google" on the sign up / log in screen.
+- A Google account first gets a temporary handle, then a "Choose your handle"
+  screen (once per account). Normal accounts are not changed.
+- Needs migration 011 and the setup in `docs/GOOGLE_SETUP.md`.
+
 ## 1.4.0
 - Phone notifications (Firebase): new message, new friend request, request
   accepted. They never show the message text.

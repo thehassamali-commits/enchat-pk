@@ -7,6 +7,7 @@ import '../../core/auth/auth_repository.dart';
 import '../../app/app_prefs.dart';
 import '../../core/lock/app_lock_service.dart';
 import '../protection/protection_settings.dart';
+import 'after_sign_in.dart';
 import 'pin_lock_panel.dart';
 
 /// Screen 1: Splash and lock. Owner: Abdullah.
@@ -52,8 +53,9 @@ class _SplashLockScreenState extends State<SplashLockScreen> {
     }
   }
 
-  void _next() {
-    final signedIn = _find<AuthRepository>()?.isSignedIn ?? false;
+  Future<void> _next() async {
+    final auth = _find<AuthRepository>();
+    final signedIn = auth?.isSignedIn ?? false;
     // The very first time the app is opened it shows the guide to the
     // protections (with a Skip button) before anything else.
     final prefs = _find<AppPrefs>();
@@ -61,7 +63,10 @@ class _SplashLockScreenState extends State<SplashLockScreen> {
       context.go('/tour');
       return;
     }
-    context.go(signedIn ? '/chats' : '/welcome');
+    // A Google account that has not chosen a handle yet goes to that step.
+    final target = signedIn ? await routeAfterSignIn(auth!) : '/welcome';
+    if (!mounted) return;
+    context.go(target);
   }
 
   @override

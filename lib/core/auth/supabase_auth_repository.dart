@@ -1,12 +1,27 @@
+import 'dart:async';
+
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth_repository.dart';
 
 /// The real backend. Used only when env.json is provided.
 class SupabaseAuthRepository implements AuthRepository {
-  SupabaseAuthRepository(this._client);
+  SupabaseAuthRepository(this._client, {String googleWebClientId = ''})
+      : _webClientId = googleWebClientId {
+    _client.auth.onAuthStateChange.listen((state) {
+      if (state.event == AuthChangeEvent.signedOut) _profileHandle = null;
+    });
+  }
 
   final SupabaseClient _client;
+  final String _webClientId;
+  final StreamController<void> _google = StreamController<void>.broadcast();
+  bool _googleReady = false;
+
+  /// The handle from the profiles table (a Google account has none in its
+  /// sign up data).
+  String? _profileHandle;
 
   @override
   bool get isSignedIn => _client.auth.currentSession != null;
@@ -16,6 +31,7 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   String? get handle {
+    if (_profileHandle != null) return _profileHandle;
     final value = _client.auth.currentUser?.userMetadata?['handle'];
     return value is String ? value : null;
   }
@@ -95,8 +111,83 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Stream<void> get googleSignedIn => _google.stream;
+
+  /// Native Google sign in: Android shows the list of Google accounts on
+  /// the phone; the chosen one is signed in at once (no browser).
+  @override
+  Future<void> signInWithGoogle() async {
+    if (_webClientId.isEmpty) {
+      throw const AuthFailure('Google sign in is not set up in this build.');
+    }
+    try {
+      final google = GoogleSignIn.instance;
+      if (!_googleReady) {
+        await google.initialize(serverClientId: _webClientId);
+        _googleReady = true;
+      }
+      final account = await google.authenticate();
+      final idToken = account.authentication.idToken;
+      if (idToken == null) {
+        throw const AuthFailure('Google gave no sign in token. Try again.');
+      }
+      await _client.auth.signInWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: idToken,
+      );
+      _google.add(null);
+    } on GoogleSignInException catch (e) {
+      // The person closed the list: nothing to show.
+      if (e.code.name == 'canceled') return;
+      throw AuthFailure('Google sign in failed (${e.code.name}). Try again.');
+    } on AuthException {
+      throw const AuthFailure('Google sign in failed. Try again.');
+    }
+  }
+
+  @override
+  Future<bool> needsHandle() async {
+    try {
+      final rows = await _client.rpc('my_handle') as List<dynamic>;
+      if (rows.isEmpty) return false;
+      final row = rows.first as Map<String, dynamic>;
+      _profileHandle = row['handle'] as String?;
+      return row['chosen'] == false;
+    } catch (_) {
+      // Migration 011 missing or no network: let the person in.
+      return false;
+    }
+  }
+
+  @override
+  Future<void> chooseHandle(String handle) async {
+    final value = handle.trim().toLowerCase();
+    try {
+      await _client.rpc('set_my_handle', params: {'h': value});
+      _profileHandle = value;
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') {
+        throw const AuthFailure('That handle is taken. Try another.');
+      }
+      if (e.code == '22023') {
+        throw const AuthFailure('Use 3 to 20 letters, numbers, . or _');
+      }
+      throw const AuthFailure('Could not save the handle. Try again.');
+    } catch (_) {
+      throw const AuthFailure('Could not reach the server. Try again.');
+    }
+  }
+
+  @override
   // "Log out everywhere": the global scope ends every session of this account.
-  Future<void> logOut() => _client.auth.signOut(scope: SignOutScope.global);
+  Future<void> logOut() async {
+    await _client.auth.signOut(scope: SignOutScope.global);
+    if (_googleReady) {
+      // So the next "Continue with Google" shows the list again. We do not
+      // wait for it: the person is already signed out of Enchat.
+      unawaited(GoogleSignIn.instance.signOut().catchError((_) {}));
+    }
+  }
 
   /// Short, safe messages. We never show raw server text to the user.
   String _friendly(AuthException e) {

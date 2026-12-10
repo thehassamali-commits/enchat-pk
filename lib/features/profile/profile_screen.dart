@@ -210,12 +210,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
       action: 'Log out',
     );
     if (!ok || !context.mounted) return;
-    // Stop notifications for this account on this phone first.
     final push = _find<PushService>(context);
-    if (push != null) await push.forget();
-    await repo.logOut();
-    if (!context.mounted) return;
-    context.go('/auth?mode=login');
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final router = GoRouter.of(context);
+    // Show a spinner while we sign out, so the person knows it is working
+    // and does not tap again.
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: Center(child: CircularProgressIndicator()),
+      ),
+    );
+    try {
+      // Stop notifications for this account on this phone first (but never
+      // wait more than a few seconds for the network).
+      if (push != null) {
+        await push.forget().timeout(const Duration(seconds: 4), onTimeout: () {});
+      }
+      await repo.logOut();
+    } finally {
+      navigator.pop();
+    }
+    router.go('/auth?mode=login');
   }
 
   Future<void> _erase(BuildContext context) async {
