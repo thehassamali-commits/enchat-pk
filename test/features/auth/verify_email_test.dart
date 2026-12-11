@@ -42,6 +42,7 @@ void main() {
 
     expect(find.text('Check your email'), findsOneWidget);
     expect(find.textContaining('user@example.com'), findsOneWidget);
+    expect(find.byKey(const Key('spam-hint')), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField), '000000');
     await tester.ensureVisible(find.text('Verify'));
