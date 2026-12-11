@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import '../app/glass.dart';
 
 /// A temporary screen. The owner replaces it with the real design.
 /// Owner: Hassam.
@@ -19,7 +20,7 @@ class PlaceholderScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return GlassScaffold(
       appBar: AppBar(title: Text(title)),
       body: Padding(
         padding: const EdgeInsets.all(16),

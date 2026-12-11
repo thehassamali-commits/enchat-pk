@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/glass.dart';
 import '../../app/theme.dart';
 import 'info_card.dart';
 
@@ -26,7 +27,7 @@ class SectionLabel extends StatelessWidget {
   }
 }
 
-/// A white rounded box that holds several rows with thin lines between.
+/// A glass rounded box that holds several rows with thin lines between.
 class SettingGroup extends StatelessWidget {
   const SettingGroup({super.key, required this.children});
 
@@ -36,17 +37,18 @@ class SettingGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i++) {
-      if (i > 0) rows.add(Divider(height: 1, color: AppColors.border));
+      if (i > 0) rows.add(Divider(height: 1, color: context.line));
       rows.add(children[i]);
     }
-    return Material(
-      color: AppColors.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: AppColors.border),
+    return DecoratedBox(
+      decoration: glassDecoration(context, radius: 18),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(children: rows),
+        ),
       ),
-      child: Column(children: rows),
     );
   }
 }

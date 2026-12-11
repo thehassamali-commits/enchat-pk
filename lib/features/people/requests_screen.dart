@@ -9,6 +9,7 @@ import '../../core/ui_state.dart';
 import '../../shared/state_views.dart';
 import '../../shared/widgets/setting_widgets.dart';
 import '../../shared/widgets/user_avatar.dart';
+import '../../app/glass.dart';
 
 /// Friend requests: the ones that came to me (accept or decline) and the ones
 /// I sent (cancel).
@@ -112,7 +113,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return GlassScaffold(
       appBar: AppBar(title: const Text('Friend requests')),
       body: UiStateView<List<FriendRequest>>(
         state: _state,

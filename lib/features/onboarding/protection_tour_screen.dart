@@ -10,6 +10,7 @@ import '../../core/lock/app_lock_service.dart';
 import '../../shared/widgets/app_buttons.dart';
 import '../protection/pin_setup_screen.dart';
 import '../protection/protection_settings.dart';
+import '../../app/glass.dart';
 
 class _TourPage {
   const _TourPage({
@@ -178,7 +179,7 @@ class _ProtectionTourScreenState extends State<ProtectionTourScreen> {
     final settings = context.watch<ProtectionSettings>();
     final last = _index == _pages.length - 1;
 
-    return Scaffold(
+    return GlassScaffold(
       body: SafeArea(
         child: Column(
           children: [
@@ -245,18 +246,19 @@ class _ProtectionTourScreenState extends State<ProtectionTourScreen> {
                         ),
                         if (which != null) ...[
                           const SizedBox(height: 24),
-                          Material(
-                            color: AppColors.surface,
-                            clipBehavior: Clip.antiAlias,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              side: BorderSide(color: AppColors.border),
-                            ),
-                            child: SwitchListTile(
-                              key: ValueKey('tour-switch-${which.name}'),
-                              title: const Text('Turn on'),
-                              value: settings.isOn(which),
-                              onChanged: (on) => _toggle(which, on),
+                          DecoratedBox(
+                            decoration: glassDecoration(context, radius: 18),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(18),
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: SwitchListTile(
+                                  key: ValueKey('tour-switch-${which.name}'),
+                                  title: const Text('Turn on'),
+                                  value: settings.isOn(which),
+                                  onChanged: (on) => _toggle(which, on),
+                                ),
+                              ),
                             ),
                           ),
                         ],

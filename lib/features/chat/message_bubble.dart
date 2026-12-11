@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/glass.dart';
 import '../../app/theme.dart';
 import '../../core/format.dart';
 import '../../core/models/chat_message.dart';
@@ -133,6 +134,12 @@ class MessageBubble extends StatelessWidget {
     final canOpen = message.needsOpen && !message.gone && !opening;
     final tap = onTap ?? (canOpen ? onOpen : null);
 
+    final bubbleRadius = BorderRadius.only(
+      topLeft: const Radius.circular(18),
+      topRight: const Radius.circular(18),
+      bottomLeft: Radius.circular(mine ? 18 : 4),
+      bottomRight: Radius.circular(mine ? 4 : 18),
+    );
     final bubble = ConstrainedBox(
       constraints: BoxConstraints(
         maxWidth: MediaQuery.of(context).size.width * 0.78,
@@ -140,16 +147,25 @@ class MessageBubble extends StatelessWidget {
       child: Container(
         key: ValueKey('bubble-${message.id}'),
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-        decoration: BoxDecoration(
-          color: mine ? AppColors.bubbleMine : AppColors.bubbleTheirs,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(mine ? 16 : 4),
-            bottomRight: Radius.circular(mine ? 4 : 16),
-          ),
-          border: mine ? null : Border.all(color: AppColors.border),
-        ),
+        // Sent: brand gradient. Received: see-through glass (no blur, so a
+        // long chat scrolls smoothly).
+        decoration: mine
+            ? BoxDecoration(
+                gradient: brandGradient,
+                borderRadius: bubbleRadius,
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.25),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              )
+            : glassDecoration(
+                context,
+                borderRadius: bubbleRadius,
+                shadow: false,
+              ),
         // IntrinsicWidth makes the box only as wide as its words (like
         // WhatsApp), up to the maximum width set above.
         child: IntrinsicWidth(

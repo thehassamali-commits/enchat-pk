@@ -16,6 +16,7 @@ import '../../shared/widgets/setting_widgets.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../protection/protection_settings.dart';
 import 'unlock_attempt.dart';
+import '../../app/glass.dart';
 
 /// Screen 10: Profile and sessions. Owner: Fawad.
 ///
@@ -371,7 +372,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final prefs = _find<AppPrefs>(context, watch: true);
     final push = _find<PushService>(context, watch: true);
 
-    return Scaffold(
+    return GlassScaffold(
       appBar: AppBar(
         title: const Text(
           'Settings',
@@ -384,11 +385,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
-              ),
+              decoration: glassDecoration(context, radius: 20),
               child: Row(
                 children: [
                   GestureDetector(

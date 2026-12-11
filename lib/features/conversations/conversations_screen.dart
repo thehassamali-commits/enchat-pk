@@ -14,6 +14,8 @@ import '../../core/ui_state.dart';
 import '../../shared/state_views.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../protection/protection_settings.dart';
+import '../../app/glass.dart';
+import '../../app/motion.dart';
 
 /// Screen 4: the Chats list. Owner: Abdullah.
 class ConversationsScreen extends StatefulWidget {
@@ -124,7 +126,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         false;
     final canFind = social != null && !meetOnly;
 
-    return Scaffold(
+    return GlassScaffold(
       appBar: AppBar(
         title: _searching
             ? TextField(
@@ -208,16 +210,17 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                       )
                     : RefreshIndicator(
                         onRefresh: () => _load(showSpinner: false),
-                        child: ListView.separated(
-                          padding: const EdgeInsets.only(bottom: 88),
+                        // Lazy list: only the rows on screen are built.
+                        child: ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
                           itemCount: shown.length,
-                          separatorBuilder: (context, index) => Divider(
-                            height: 1,
-                            indent: 84,
-                            color: AppColors.border,
+                          addAutomaticKeepAlives: false,
+                          itemBuilder: (context, index) => FadeSlideIn(
+                            index: index,
+                            child: RepaintBoundary(
+                              child: _ConversationTile(chat: shown[index]),
+                            ),
                           ),
-                          itemBuilder: (context, index) =>
-                              _ConversationTile(chat: shown[index]),
                         ),
                       ),
               ),
@@ -237,83 +240,142 @@ class _ConversationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final unread = chat.unread > 0;
-    return ListTile(
-      key: ValueKey('chat-${chat.id}'),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      onTap: () => context.push('/chat', extra: chat),
-      leading: UserAvatar(
-        handle: chat.handle,
-        imageUrl: chat.avatarUrl,
-        radius: 26,
-      ),
-      title: Row(
-        children: [
-          Flexible(
-            child: Text(
-              '@${chat.handle}',
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-            ),
-          ),
-          if (chat.verified) ...[
-            const SizedBox(width: 6),
-            Icon(
-              Icons.verified_user,
-              size: 16,
-              color: AppColors.success,
-              semanticLabel: 'Safety code verified',
-            ),
-          ],
-        ],
-      ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 2),
-        child: Text(
-          chat.lastMessage,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: unread ? AppColors.text : AppColors.muted,
-            fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
-          ),
-        ),
-      ),
-      trailing: Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            formatClock(chat.lastActivity),
-            style: TextStyle(
-              fontSize: 12,
-              color: unread ? AppColors.primary : AppColors.muted,
-              fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-          if (unread) ...[
-            const SizedBox(height: 6),
-            Semantics(
-              label: '${chat.unread} unread',
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(10),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Pressable(
+        child: DecoratedBox(
+          decoration: glassDecoration(context, radius: 20),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                key: ValueKey('chat-${chat.id}'),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                onTap: () => context.push('/chat', extra: chat),
+                leading: _AvatarRing(chat: chat, highlight: unread),
+                title: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        '@${chat.handle}',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (chat.verified) ...[
+                      const SizedBox(width: 6),
+                      Icon(
+                        Icons.verified_user,
+                        size: 16,
+                        color: AppColors.success,
+                        semanticLabel: 'Safety code verified',
+                      ),
+                    ],
+                  ],
                 ),
-                child: Text(
-                  '${chat.unread}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    chat.lastMessage,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: unread ? AppColors.text : AppColors.muted,
+                      fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
+                    ),
                   ),
+                ),
+                trailing: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      formatClock(chat.lastActivity),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: unread ? AppColors.primary : AppColors.muted,
+                        fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
+                      ),
+                    ),
+                    if (unread) ...[
+                      const SizedBox(height: 6),
+                      _UnreadBadge(count: chat.unread),
+                    ],
+                  ],
                 ),
               ),
             ),
-          ],
-        ],
+          ),
+        ),
       ),
+    );
+  }
+}
+
+/// The picture of the friend inside a thin ring (gradient when unread).
+class _AvatarRing extends StatelessWidget {
+  const _AvatarRing({required this.chat, required this.highlight});
+
+  final Conversation chat;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: highlight ? brandGradient : null,
+        border: highlight ? null : Border.all(color: context.glassBorder),
+      ),
+      child: UserAvatar(
+        handle: chat.handle,
+        imageUrl: chat.avatarUrl,
+        radius: 24,
+      ),
+    );
+  }
+}
+
+/// The unread number. It pops in when it first appears.
+class _UnreadBadge extends StatelessWidget {
+  const _UnreadBadge({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final badge = Semantics(
+      label: '$count unread',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          gradient: brandGradient,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          '$count',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+    if (Motion.off(context)) return badge;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutBack,
+      builder: (context, v, child) => Transform.scale(scale: v, child: child),
+      child: badge,
     );
   }
 }

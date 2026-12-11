@@ -5,6 +5,7 @@ import '../../core/lock/app_lock_service.dart';
 import '../../shared/widgets/setting_widgets.dart';
 import 'pin_setup_screen.dart';
 import 'protection_settings.dart';
+import '../../app/glass.dart';
 
 class _SwitchInfo {
   const _SwitchInfo(this.icon, this.title, this.description);
@@ -127,7 +128,7 @@ class ProtectionCenterScreen extends StatelessWidget {
     final settings = context.watch<ProtectionSettings>();
     final preset = settings.currentPreset;
 
-    return Scaffold(
+    return GlassScaffold(
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),

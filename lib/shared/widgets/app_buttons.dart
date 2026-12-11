@@ -1,14 +1,16 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/glass.dart';
+import '../../app/motion.dart';
 import '../../app/theme.dart';
 
-const Size _buttonSize = Size.fromHeight(52);
+const double _buttonHeight = 52;
 const TextStyle _buttonText = TextStyle(fontSize: 16, fontWeight: FontWeight.w600);
 
-RoundedRectangleBorder _shape() =>
-    RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+BorderRadius get _radius => BorderRadius.circular(16);
 
-/// The main action on a screen (blue).
+/// The main action on a screen: brand gradient with a soft coloured shadow.
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
     super.key,
@@ -23,25 +25,62 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FilledButton(
-      onPressed: loading ? null : onPressed,
-      style: FilledButton.styleFrom(
-        minimumSize: _buttonSize,
-        shape: _shape(),
-        textStyle: _buttonText,
+    final enabled = onPressed != null && !loading;
+    return Pressable(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: enabled ? brandGradient : null,
+          color: enabled ? null : AppColors.switchOff,
+          borderRadius: _radius,
+          boxShadow: enabled
+              ? [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.35),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ]
+              : null,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: _radius,
+            onTap: enabled
+                ? () {
+                    HapticFeedback.lightImpact();
+                    onPressed!();
+                  }
+                : null,
+            child: SizedBox(
+              height: _buttonHeight,
+              width: double.infinity,
+              child: Center(
+                child: loading
+                    ? const SizedBox(
+                        height: 22,
+                        width: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(
+                        label,
+                        style: _buttonText.copyWith(
+                          color: enabled ? Colors.white : Colors.white70,
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ),
       ),
-      child: loading
-          ? const SizedBox(
-              height: 22,
-              width: 22,
-              child: CircularProgressIndicator(strokeWidth: 2.5),
-            )
-          : Text(label),
     );
   }
 }
 
-/// A calmer action (white with a blue outline).
+/// A calmer action: a glass button.
 class SecondaryButton extends StatelessWidget {
   const SecondaryButton({
     super.key,
@@ -54,14 +93,35 @@ class SecondaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton(
-      onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        minimumSize: _buttonSize,
-        shape: _shape(),
-        textStyle: _buttonText,
+    final enabled = onPressed != null;
+    return Pressable(
+      child: DecoratedBox(
+        decoration: glassDecoration(context, radius: 16),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: _radius,
+            onTap: enabled
+                ? () {
+                    HapticFeedback.lightImpact();
+                    onPressed!();
+                  }
+                : null,
+            child: SizedBox(
+              height: _buttonHeight,
+              width: double.infinity,
+              child: Center(
+                child: Text(
+                  label,
+                  style: _buttonText.copyWith(
+                    color: enabled ? AppColors.text : AppColors.muted,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
-      child: Text(label),
     );
   }
 }
@@ -79,16 +139,18 @@ class DangerButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FilledButton(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        minimumSize: _buttonSize,
-        shape: _shape(),
-        textStyle: _buttonText,
-        backgroundColor: AppColors.dangerSoft,
-        foregroundColor: AppColors.danger,
+    return Pressable(
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(_buttonHeight),
+          shape: RoundedRectangleBorder(borderRadius: _radius),
+          textStyle: _buttonText,
+          backgroundColor: AppColors.dangerSoft,
+          foregroundColor: AppColors.danger,
+        ),
+        child: Text(label),
       ),
-      child: Text(label),
     );
   }
 }

@@ -9,6 +9,7 @@ import '../../core/verified_contacts.dart';
 import '../../shared/widgets/app_buttons.dart';
 import '../../shared/widgets/setting_widgets.dart';
 import 'safety_code.dart';
+import '../../app/glass.dart';
 
 enum _Check { notYet, matches, mismatch }
 
@@ -105,13 +106,13 @@ class _SafetyCodeScreenState extends State<SafetyCodeScreen> {
       future: info,
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
-          return Scaffold(
+          return GlassScaffold(
             appBar: AppBar(title: const Text('Safety code')),
             body: const Center(child: CircularProgressIndicator()),
           );
         }
         if (snap.hasError || !snap.hasData) {
-          return Scaffold(
+          return GlassScaffold(
             appBar: AppBar(title: const Text('Safety code')),
             body: const Padding(
               padding: EdgeInsets.all(16),
@@ -134,7 +135,7 @@ class _SafetyCodeScreenState extends State<SafetyCodeScreen> {
   }
 
   Widget _scaffold(SafetyCode code, {bool changed = false}) {
-    return Scaffold(
+    return GlassScaffold(
       appBar: AppBar(title: const Text('Safety code')),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -151,11 +152,7 @@ class _SafetyCodeScreenState extends State<SafetyCodeScreen> {
             child: ExcludeSemantics(
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border),
-                ),
+                decoration: glassDecoration(context, radius: 18),
                 child: GridView.count(
                   crossAxisCount: 3,
                   shrinkWrap: true,

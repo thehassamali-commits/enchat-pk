@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.0
+- New glass look in light and dark mode: coloured backdrop, see-through cards,
+  buttons and fields, floating bottom bar and message bar.
+- Smooth animations: press scale, fade-in lists, new-message entry, pop-in unread
+  badge, soft page changes, "Signing you in" overlay with a check mark, shake on
+  a failed log in.
+- Log out shows a spinner. Android uses the highest refresh rate.
+- No change to features, database or security.
+
 ## 1.5.0
 - "Continue with Google" on the sign up / log in screen.
 - A Google account first gets a temporary handle, then a "Choose your handle"

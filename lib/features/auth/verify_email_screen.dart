@@ -7,6 +7,7 @@ import '../../core/auth/auth_repository.dart';
 import '../../shared/widgets/app_buttons.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/setting_widgets.dart';
+import '../../app/glass.dart';
 
 /// Shown after sign up when the server needs the emailed code.
 /// Owner: Hassam.
@@ -90,7 +91,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return GlassScaffold(
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),

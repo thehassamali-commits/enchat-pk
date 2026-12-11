@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-// ignore: deprecated_member_use
-import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+
+import 'motion.dart';
 
 /// All the colours of one look. There is a light one and a dark one.
 class AppPalette {
@@ -130,8 +130,10 @@ ThemeData buildTheme([AppPalette palette = AppPalette.light]) {
     colorScheme: scheme,
     scaffoldBackgroundColor: palette.bg,
     dividerColor: palette.border,
+    // Screens sit on the glass backdrop, so bars are see-through.
     appBarTheme: AppBarTheme(
-      backgroundColor: palette.bg,
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
       foregroundColor: palette.text,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -140,13 +142,51 @@ ThemeData buildTheme([AppPalette palette = AppPalette.light]) {
       backgroundColor: palette.surface,
       indicatorColor: palette.primarySoft,
     ),
-    dialogTheme: DialogThemeData(backgroundColor: palette.surface),
-    // The slide transition keeps the old screen visible while the new one
-    // comes in, so no black window shows through between two screens.
+    // Dialogs, sheets and snack bars stay solid so text is always readable.
+    dialogTheme: DialogThemeData(
+      backgroundColor: palette.surface,
+      surfaceTintColor: Colors.transparent,
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: palette.surface,
+      surfaceTintColor: Colors.transparent,
+      modalBackgroundColor: palette.surface,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: palette.surface,
+      contentTextStyle: TextStyle(color: palette.text),
+      behavior: SnackBarBehavior.floating,
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: palette.surface,
+      surfaceTintColor: Colors.transparent,
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: const Color(0x33FFFFFF),
+      selectedColor: palette.primary,
+      side: BorderSide(color: palette.border),
+      labelStyle: TextStyle(color: palette.text, fontWeight: FontWeight.w600),
+      secondaryLabelStyle: const TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.w600,
+      ),
+      checkmarkColor: Colors.white,
+      shape: const StadiumBorder(),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: palette.primary,
+      foregroundColor: Colors.white,
+      elevation: 6,
+    ),
+    // Soft page change: fade + 4 percent rise, on every platform.
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
-        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.android: SoftPageTransitionsBuilder(),
+        TargetPlatform.iOS: SoftPageTransitionsBuilder(),
+        TargetPlatform.windows: SoftPageTransitionsBuilder(),
+        TargetPlatform.linux: SoftPageTransitionsBuilder(),
+        TargetPlatform.macOS: SoftPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: SoftPageTransitionsBuilder(),
       },
     ),
   );

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/glass.dart';
 import '../../app/theme.dart';
 
 /// A labelled text box. Suggestions and auto-correct are always off,
@@ -35,9 +36,10 @@ class AppTextField extends StatefulWidget {
 class _AppTextFieldState extends State<AppTextField> {
   bool _hidden = true;
 
-  OutlineInputBorder _border(Color color) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: color),
+  OutlineInputBorder _border(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: color, width: width),
       );
 
   @override
@@ -65,11 +67,13 @@ class _AppTextFieldState extends State<AppTextField> {
           enableSuggestions: false,
           decoration: InputDecoration(
             filled: true,
-            fillColor: AppColors.surface,
+            // See-through glass fill with a bright edge.
+            fillColor: context.glassFill,
             helperText: widget.helper,
             errorText: widget.errorText,
-            border: _border(AppColors.border),
-            enabledBorder: _border(AppColors.border),
+            border: _border(context.glassBorder),
+            enabledBorder: _border(context.glassBorder),
+            focusedBorder: _border(AppColors.primary, 1.6),
             suffixIcon: widget.obscure
                 ? IconButton(
                     tooltip: _hidden ? 'Show password' : 'Hide password',

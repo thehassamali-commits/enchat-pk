@@ -9,8 +9,11 @@ import '../../core/auth/auth_repository.dart';
 import '../../core/validators.dart';
 import '../../shared/widgets/app_buttons.dart';
 import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/sign_in_overlay.dart';
 import '../../shared/widgets/setting_widgets.dart';
 import 'after_sign_in.dart';
+import '../../app/glass.dart';
+import '../../app/motion.dart';
 
 /// Screen 3: Sign up and Log in. Owner: Abdullah.
 class AuthScreen extends StatefulWidget {
@@ -30,6 +33,10 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _modeRead = false;
   StreamSubscription<void>? _googleSub;
   bool _busy = false;
+  bool _success = false;
+
+  /// Goes up after each failure: the button shakes once.
+  int _shake = 0;
   String? _error;
   String? _handleError;
 
@@ -77,6 +84,7 @@ class _AuthScreenState extends State<AuthScreen> {
           if (!mounted) return;
           setState(() {
             _busy = false;
+            _shake++;
             _handleError = 'That handle is taken. Try another.';
           });
           return;
@@ -89,6 +97,11 @@ class _AuthScreenState extends State<AuthScreen> {
       }
       if (!mounted) return;
       if (_isLogin || repo.isSignedIn) {
+        // A check mark pops in before the chats open.
+        final quick = Motion.off(context);
+        setState(() => _success = true);
+        if (!quick) await Future<void>.delayed(const Duration(milliseconds: 700));
+        if (!mounted) return;
         context.go('/chats');
       } else {
         // The server wants the emailed code first.
@@ -101,12 +114,14 @@ class _AuthScreenState extends State<AuthScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
+        _shake++;
         _error = e.message;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _busy = false;
+        _shake++;
         _error = 'Could not reach the server. Check your connection and try again.';
       });
     }
@@ -149,8 +164,10 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
+    return GlassScaffold(
+      body: Stack(
+        children: [
+          SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
           child: Form(
@@ -218,10 +235,13 @@ class _AuthScreenState extends State<AuthScreen> {
                   InfoBanner(kind: BannerKind.danger, text: _error!),
                 ],
                 const SizedBox(height: 24),
-                PrimaryButton(
-                  label: _isLogin ? 'Log in' : 'Create account',
-                  loading: _busy,
-                  onPressed: _submit,
+                Shake(
+                  trigger: _shake,
+                  child: PrimaryButton(
+                    label: _isLogin ? 'Log in' : 'Create account',
+                    loading: _busy,
+                    onPressed: _submit,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 SecondaryButton(
@@ -243,6 +263,28 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
           ),
         ),
+      ),
+          // Glass overlay while we sign in; it also blocks extra taps.
+          if (_busy || _success)
+            Positioned.fill(
+              child: AbsorbPointer(
+                child: SignInOverlay(
+                  success: _success,
+                  messages: _isLogin
+                      ? const [
+                          'Signing you in...',
+                          'Checking your credentials...',
+                          'Syncing your chats...',
+                        ]
+                      : const [
+                          'Creating your account...',
+                          'Checking your details...',
+                          'Almost there...',
+                        ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
