@@ -6,6 +6,7 @@ import '../../core/format.dart';
 import '../../core/models/message_rules.dart';
 import '../../shared/widgets/app_buttons.dart';
 import '../../shared/widgets/setting_widgets.dart';
+import '../../app/glass.dart';
 
 /// Screen 7: Rules panel. Owner: Fawad.
 ///
@@ -109,7 +110,7 @@ class _RulesPanelScreenState extends State<RulesPanelScreen> {
   Widget build(BuildContext context) {
     final sealed = _rules.sealedUntil;
 
-    return Scaffold(
+    return GlassScaffold(
       appBar: AppBar(title: const Text('Message rules')),
       body: ListView(
         padding: const EdgeInsets.all(16),

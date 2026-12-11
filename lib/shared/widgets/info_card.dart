@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/glass.dart';
 import '../../app/theme.dart';
 
 /// A white card with a blue icon, a bold title and a short description.
@@ -19,11 +20,7 @@ class InfoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
+      decoration: glassDecoration(context, radius: 18),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

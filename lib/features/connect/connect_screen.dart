@@ -16,6 +16,7 @@ import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/setting_widgets.dart';
 import '../protection/protection_settings.dart';
 import 'qr_scanner_view.dart';
+import '../../app/glass.dart';
 
 /// Builds the camera part of the Scan tab. Tests give a fake one.
 typedef ScannerBuilder = Widget Function(
@@ -139,7 +140,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
         .watch<ProtectionSettings>()
         .isOn(ProtectionSwitch.meetToConnectOnly);
 
-    return Scaffold(
+    return GlassScaffold(
       appBar: AppBar(title: const Text('Meet to connect')),
       body: ListView(
         padding: const EdgeInsets.all(16),

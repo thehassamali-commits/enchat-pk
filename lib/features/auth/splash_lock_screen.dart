@@ -7,6 +7,8 @@ import '../../core/auth/auth_repository.dart';
 import '../../app/app_prefs.dart';
 import '../../core/lock/app_lock_service.dart';
 import '../protection/protection_settings.dart';
+import '../../app/glass.dart';
+import '../../app/motion.dart';
 import 'after_sign_in.dart';
 import 'pin_lock_panel.dart';
 
@@ -73,13 +75,22 @@ class _SplashLockScreenState extends State<SplashLockScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.primary,
-      body: SafeArea(
-        child: _needsPin
-            ? PinLockPanel(lock: _lock!, onUnlocked: _next)
-            : const Center(
-                child: Icon(Icons.shield_outlined, size: 72, color: Colors.white),
+      body: _needsPin
+          ? SafeArea(child: PinLockPanel(lock: _lock!, onUnlocked: _next))
+          : DecoratedBox(
+              decoration: const BoxDecoration(gradient: brandGradient),
+              child: const SafeArea(
+                child: Center(
+                  child: Floating(
+                    child: Icon(
+                      Icons.shield_outlined,
+                      size: 72,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
               ),
-      ),
+            ),
     );
   }
 }

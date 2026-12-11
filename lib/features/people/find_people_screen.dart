@@ -8,6 +8,7 @@ import '../../core/social/social_models.dart';
 import '../../core/social/social_repository.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../protection/protection_settings.dart';
+import '../../app/glass.dart';
 
 /// Find a person by handle or email and send a friend request.
 /// The chat starts only after they accept.
@@ -117,7 +118,7 @@ class _FindPeopleScreenState extends State<FindPeopleScreen> {
             ?.isOn(ProtectionSwitch.meetToConnectOnly) ??
         false;
 
-    return Scaffold(
+    return GlassScaffold(
       appBar: AppBar(title: const Text('Find people')),
       body: SafeArea(
         child: meetOnly ? _meetOnlyView() : _body(),
@@ -178,10 +179,10 @@ class _FindPeopleScreenState extends State<FindPeopleScreen> {
                 onPressed: _busy ? null : _search,
               ),
               filled: true,
-              fillColor: AppColors.surface,
+              fillColor: context.glassFill,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(24),
-                borderSide: BorderSide(color: AppColors.border),
+                borderSide: BorderSide(color: context.glassBorder),
               ),
             ),
           ),

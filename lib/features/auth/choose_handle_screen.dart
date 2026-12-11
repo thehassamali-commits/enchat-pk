@@ -7,6 +7,7 @@ import '../../core/validators.dart';
 import '../../shared/widgets/app_buttons.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/setting_widgets.dart';
+import '../../app/glass.dart';
 
 /// Shown once after the first Google sign in: the person picks the handle
 /// friends will use to find them. Owner: Hassam.
@@ -79,7 +80,7 @@ class _ChooseHandleScreenState extends State<ChooseHandleScreen> {
     return PopScope(
       // Going back would skip the step: use "Log out" instead.
       canPop: false,
-      child: Scaffold(
+      child: GlassScaffold(
         body: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),

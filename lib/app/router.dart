@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../features/auth/auth_screen.dart';
 import '../features/auth/choose_handle_screen.dart';
@@ -17,14 +18,34 @@ import '../features/rules/rules_panel_screen.dart';
 import '../features/safety/safety_code_screen.dart';
 import 'main_shell.dart';
 
+/// A page that fades in (splash to the next screen, login to home).
+CustomTransitionPage<void> _fade(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 380),
+    transitionsBuilder: (context, animation, secondary, child) =>
+        FadeTransition(opacity: animation, child: child),
+  );
+}
+
 /// All routes of the app. Owner: Hassam.
 /// Each screen file belongs to Abdullah or Fawad (see README).
 final GoRouter appRouter = GoRouter(
   initialLocation: '/',
   routes: [
-    GoRoute(path: '/', builder: (context, state) => const SplashLockScreen()),
-    GoRoute(path: '/welcome', builder: (context, state) => const WelcomeScreen()),
-    GoRoute(path: '/auth', builder: (context, state) => const AuthScreen()),
+    GoRoute(
+      path: '/',
+      pageBuilder: (context, state) => _fade(state, const SplashLockScreen()),
+    ),
+    GoRoute(
+      path: '/welcome',
+      pageBuilder: (context, state) => _fade(state, const WelcomeScreen()),
+    ),
+    GoRoute(
+      path: '/auth',
+      pageBuilder: (context, state) => _fade(state, const AuthScreen()),
+    ),
     GoRoute(
       path: '/choose-handle',
       builder: (context, state) => const ChooseHandleScreen(),

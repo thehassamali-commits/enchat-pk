@@ -19,6 +19,8 @@ import '../../shared/state_views.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../protection/protection_settings.dart';
 import 'message_bubble.dart';
+import '../../app/glass.dart';
+import '../../app/motion.dart';
 
 /// Screen 6: one chat. Owner: Abdullah.
 ///
@@ -44,6 +46,12 @@ class _ChatScreenState extends State<ChatScreen> {
   final _input = TextEditingController();
   final _focus = FocusNode();
   final _messages = <ChatMessage>[];
+
+  /// Ids already shown, and the ones that arrived AFTER the first load.
+  /// Only those get the small entry animation (not old messages scrolling in).
+  final Set<String> _seenIds = {};
+  final Set<String> _fresh = {};
+  bool _listLoaded = false;
 
   UiState<List<ChatMessage>> _state = const UiLoading();
   MessageRules _rules = const MessageRules();
@@ -103,6 +111,13 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  void _noteMessages(Iterable<ChatMessage> list) {
+    for (final m in list) {
+      if (_seenIds.add(m.id) && _listLoaded) _fresh.add(m.id);
+    }
+    _listLoaded = true;
+  }
+
   UiState<List<ChatMessage>> _stateFor() =>
       _messages.isEmpty ? const UiEmpty() : UiContent(List.of(_messages));
 
@@ -119,6 +134,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _messages
           ..clear()
           ..addAll(list);
+        _noteMessages(list);
         _state = _stateFor();
       });
     } on KeyChangedFailure catch (e) {
@@ -149,6 +165,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _messages
           ..clear()
           ..addAll(list);
+        _noteMessages(list);
         _state = _stateFor();
       });
     } on ChatFailure {
@@ -234,6 +251,7 @@ class _ChatScreenState extends State<ChatScreen> {
       setState(() {
         _version++;
         _messages.add(sent);
+        _noteMessages([sent]);
         _state = _stateFor();
         _input.clear();
         _rules = const MessageRules(); // rules are for ONE message only
@@ -441,7 +459,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     final chat = _chat;
     if (chat == null) {
-      return Scaffold(
+      return GlassScaffold(
         appBar: AppBar(title: const Text('Chat')),
         body: const EmptyView(
           title: 'Chat not found',
@@ -464,8 +482,7 @@ class _ChatScreenState extends State<ChatScreen> {
         if (didPop) return;
         setState(() => _selected.clear());
       },
-      child: Scaffold(
-        backgroundColor: AppColors.chatBg,
+      child: GlassScaffold(
         appBar: selecting ? _selectionBar(canErase) : _normalBar(chat, canErase),
         body: SafeArea(
           child: Column(
@@ -492,7 +509,11 @@ class _ChatScreenState extends State<ChatScreen> {
                             final older = at > 0 ? list[at - 1] : null;
                             final newDay = older == null ||
                                 !_sameDay(older.sentAt, message.sentAt);
-                            final bubble = MessageBubble(
+                            final bubble = _NewMessageEntry(
+                              key: ValueKey('entry-${message.id}'),
+                              animate: _fresh.contains(message.id),
+                              onPlayed: () => _fresh.remove(message.id),
+                              child: MessageBubble(
                               message: message,
                               handle: chat.handle,
                               opening: _openingId == message.id,
@@ -507,6 +528,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               onSwipeReply: selecting || !_canAct(message)
                                   ? null
                                   : () => _startReply(message),
+                              ),
                             );
                             if (!newDay) return bubble;
                             return Column(
@@ -661,7 +683,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final reply = _replyTo!;
     return Material(
       key: const ValueKey('reply-strip'),
-      color: AppColors.surface,
+      color: Colors.transparent,
       child: Container(
         margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
@@ -731,11 +753,15 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  /// The message bar: a floating glass pill (real blur: it does not scroll)
+  /// with a send button that grows and takes the brand colour when there is
+  /// something to send.
   Widget _composer(bool privateKeyboard) {
-    return Material(
-      color: AppColors.surface,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+      child: GlassPanel(
+        radius: 28,
+        padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -755,11 +781,10 @@ class _ChatScreenState extends State<ChatScreen> {
                 enableIMEPersonalizedLearning: !privateKeyboard,
                 decoration: InputDecoration(
                   hintText: 'Message',
-                  filled: true,
-                  fillColor: AppColors.bg,
+                  filled: false,
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
+                    horizontal: 8,
+                    vertical: 12,
                   ),
                   suffixIcon: IconButton(
                     key: const ValueKey('rules-button'),
@@ -772,26 +797,105 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                     onPressed: _editRules,
                   ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
-                  ),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
                 ),
               ),
             ),
             const SizedBox(width: 6),
             ValueListenableBuilder<TextEditingValue>(
               valueListenable: _input,
-              builder: (context, value, child) => IconButton.filled(
-                key: const ValueKey('send-button'),
-                tooltip: 'Send',
-                icon: const Icon(Icons.send),
-                onPressed:
-                    (value.text.trim().isEmpty || _sending) ? null : _send,
-              ),
+              builder: (context, value, child) {
+                final ready = value.text.trim().isNotEmpty && !_sending;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: AnimatedScale(
+                    scale: ready ? 1 : 0.88,
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutBack,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: ready ? brandGradient : null,
+                        color: ready ? null : context.glassFill,
+                      ),
+                      child: IconButton(
+                        key: const ValueKey('send-button'),
+                        tooltip: 'Send',
+                        icon: Icon(
+                          Icons.send,
+                          color: ready ? Colors.white : AppColors.muted,
+                        ),
+                        onPressed: ready ? _send : null,
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Plays a small fade + rise once, only for a message that arrived while the
+/// chat was open. Old messages appear without any animation.
+class _NewMessageEntry extends StatefulWidget {
+  const _NewMessageEntry({
+    super.key,
+    required this.animate,
+    required this.onPlayed,
+    required this.child,
+  });
+
+  final bool animate;
+  final VoidCallback onPlayed;
+  final Widget child;
+
+  @override
+  State<_NewMessageEntry> createState() => _NewMessageEntryState();
+}
+
+class _NewMessageEntryState extends State<_NewMessageEntry>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _c;
+  bool _checked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_checked) return;
+    _checked = true;
+    if (!widget.animate || Motion.off(context)) return;
+    _c = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+    )..forward();
+    widget.onPlayed();
+  }
+
+  @override
+  void dispose() {
+    _c?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _c;
+    if (c == null) return widget.child;
+    final eased = c.drive(CurveTween(curve: Curves.easeOutCubic));
+    return FadeTransition(
+      opacity: eased,
+      child: SlideTransition(
+        position: eased.drive(
+          Tween<Offset>(begin: const Offset(0, 0.25), end: Offset.zero),
+        ),
+        child: widget.child,
       ),
     );
   }
@@ -809,11 +913,7 @@ class _DayChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border),
-        ),
+        decoration: glassDecoration(context, radius: 12, shadow: false),
         child: Text(
           label,
           style: TextStyle(color: AppColors.muted, fontSize: 12),
