@@ -10,6 +10,9 @@ import '../../core/chat/chat_eraser.dart';
 import '../../core/chat/chat_repository.dart';
 import '../../core/config.dart';
 import '../../core/format.dart';
+import '../../core/media/device_media.dart';
+import '../../core/media/media_ref.dart';
+import '../../core/media/media_store.dart';
 import '../../core/models/chat_message.dart';
 import '../../core/models/conversation.dart';
 import '../../core/models/message_payload.dart';
@@ -18,6 +21,7 @@ import '../../core/ui_state.dart';
 import '../../shared/state_views.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../protection/protection_settings.dart';
+import 'media_widgets.dart';
 import 'message_bubble.dart';
 import '../../app/glass.dart';
 import '../../app/motion.dart';
@@ -81,11 +85,38 @@ class _ChatScreenState extends State<ChatScreen> {
   /// started earlier cannot overwrite our newer list.
   int _version = 0;
 
+  // Pictures and voice notes. Each is null when this build has no support
+  // for it (some tests): the related buttons are then simply not shown.
+  MediaStore? _store;
+  ImageSourcePicker? _picker;
+  VoiceRecorder? _recorder;
+  VoicePlayer? _player;
+
+  /// A picture or voice note is being scrambled and uploaded.
+  bool _uploading = false;
+
+  /// A voice note is being recorded.
+  bool _recording = false;
+  int _recordSeconds = 0;
+  Timer? _recordTimer;
+
+  T? _maybe<T>() {
+    try {
+      return context.read<T?>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
+    _store = _maybe<MediaStore>();
+    _picker = _maybe<ImageSourcePicker>();
+    _recorder = _maybe<VoiceRecorder>();
+    _player = _maybe<VoicePlayer>();
     _chat = widget.conversation ?? _fromRouter();
     if (_chat != null) {
       _load();
@@ -96,6 +127,9 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void dispose() {
     _poll?.cancel();
+    _recordTimer?.cancel();
+    if (_recording) unawaited(_recorder?.cancel() ?? Future<void>.value());
+    unawaited(_player?.stop() ?? Future<void>.value());
     _input.dispose();
     _focus.dispose();
     super.dispose();
@@ -273,6 +307,171 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
 
+  /// Scrambles and uploads a picture or voice note, then sends the message
+  /// that carries its key. The message follows the same rules (sealed,
+  /// open limit, disappear) as a text message.
+  Future<void> _sendMedia(
+    MediaKind kind,
+    Uint8List bytes, {
+    int? width,
+    int? height,
+    int? durationMs,
+    String caption = '',
+  }) async {
+    final chat = _chat;
+    final store = _store;
+    if (chat == null || store == null || _sending) return;
+    final repo = context.read<ChatRepository>();
+    final messenger = ScaffoldMessenger.of(context);
+    final rules = _rules;
+    final reply = _replyTo;
+    setState(() {
+      _sending = true;
+      _uploading = true;
+    });
+    try {
+      final ref = await store.upload(
+        conversationId: chat.id,
+        kind: kind,
+        bytes: bytes,
+        width: width,
+        height: height,
+        durationMs: durationMs,
+      );
+      final sent = await repo.send(
+        chat.id,
+        MessagePayload.encode(caption, reply, media: ref),
+        rules,
+      );
+      if (!mounted) return;
+      setState(() {
+        _version++;
+        _messages.add(sent);
+        _noteMessages([sent]);
+        _state = _stateFor();
+        _rules = const MessageRules();
+        _replyTo = null;
+        _sending = false;
+        _uploading = false;
+      });
+    } on KeyChangedFailure catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _uploading = false;
+        _keyChanged = true;
+      });
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } on ChatFailure catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _uploading = false;
+      });
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  /// The "+" button: choose a picture, add a caption, send.
+  Future<void> _attach() async {
+    final picker = _picker;
+    if (picker == null || _sending || _recording) return;
+    final origin = await showAttachSheet(context);
+    if (origin == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final PickedImage? picked;
+    try {
+      picked = await picker.pick(origin);
+    } on ChatFailure catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
+    if (picked == null || !mounted) return;
+    final caption = await showImageCaptionDialog(context, picked);
+    if (caption == null || !mounted) return;
+    await _sendMedia(
+      MediaKind.image,
+      picked.bytes,
+      width: picked.width,
+      height: picked.height,
+      caption: caption,
+    );
+  }
+
+  Future<void> _startRecording() async {
+    final recorder = _recorder;
+    if (recorder == null || _sending || _recording) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final allowed = await recorder.start();
+      if (!allowed) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Allow the microphone in the phone Settings to record voice '
+              'notes.',
+            ),
+          ),
+        );
+        return;
+      }
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not start the recording.')),
+      );
+      return;
+    }
+    if (!mounted) {
+      unawaited(recorder.cancel());
+      return;
+    }
+    unawaited(_player?.stop() ?? Future<void>.value());
+    setState(() {
+      _recording = true;
+      _recordSeconds = 0;
+    });
+    _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || !_recording) return;
+      setState(() => _recordSeconds++);
+      if (_recordSeconds >= MediaRef.maxVoiceSeconds) {
+        _finishRecording(send: true);
+      }
+    });
+  }
+
+  Future<void> _finishRecording({required bool send}) async {
+    final recorder = _recorder;
+    if (recorder == null || !_recording) return;
+    _recordTimer?.cancel();
+    _recordTimer = null;
+    setState(() => _recording = false);
+    if (!send) {
+      try {
+        await recorder.cancel();
+      } catch (_) {}
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    RecordedVoice? voice;
+    try {
+      voice = await recorder.stop();
+    } catch (_) {
+      voice = null;
+    }
+    if (!mounted) return;
+    if (voice == null || voice.durationMs < 700) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('That voice note was too short.')),
+      );
+      return;
+    }
+    await _sendMedia(
+      MediaKind.voice,
+      voice.bytes,
+      durationMs: voice.durationMs,
+    );
+  }
+
   bool _canAct(ChatMessage m) =>
       !m.deleted && !m.gone && !m.needsOpen && !m.isLockedFor(DateTime.now());
 
@@ -283,7 +482,7 @@ class _ChatScreenState extends State<ChatScreen> {
       _replyWho = m.fromMe ? 'You' : '@${_chat?.handle ?? ''}';
       _replyTo = ReplyRef(
         id: m.id,
-        snippet: ReplyRef.shorten(_shown(m).shownText),
+        snippet: ReplyRef.shorten(_shown(m).preview),
         byAuthor: m.fromMe,
       );
     });
@@ -302,7 +501,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _copySelected() async {
     final texts = [
       for (final m in _pickedMessages())
-        if (_canAct(m)) _shown(m).shownText,
+        if (_canAct(m) && _shown(m).shownText.isNotEmpty) _shown(m).shownText,
     ];
     if (texts.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: texts.join('\n')));
@@ -368,9 +567,17 @@ class _ChatScreenState extends State<ChatScreen> {
     if (choice == null || !mounted) return;
     final ids = _selected.toList();
     final messenger = ScaffoldMessenger.of(context);
+    // Files of the messages I delete for everyone are removed too.
+    final files = <MediaRef>[
+      if (choice == 'all')
+        for (final m in picked)
+          if (_shown(m).media != null) _shown(m).media!,
+    ];
     try {
       if (choice == 'all') {
         await repo.deleteForEveryone(chat.id, ids);
+        final store = _store;
+        if (store != null && files.isNotEmpty) unawaited(store.remove(files));
       } else {
         await repo.deleteForMe(chat.id, ids);
       }
@@ -528,6 +735,8 @@ class _ChatScreenState extends State<ChatScreen> {
                               onSwipeReply: selecting || !_canAct(message)
                                   ? null
                                   : () => _startReply(message),
+                              mediaStore: _store,
+                              voicePlayer: _player,
                               ),
                             );
                             if (!newDay) return bubble;
@@ -542,6 +751,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                       ),
               ),
+              if (_uploading) _uploadStrip(),
               if (_replyTo != null) _replyStrip(),
               if (!_rules.isDefault) _rulesStrip(),
               _composer(privateKeyboard),
@@ -727,6 +937,23 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Widget _uploadStrip() {
+    return Padding(
+      key: const ValueKey('upload-strip'),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      child: Row(
+        children: [
+          Icon(Icons.lock_outline, size: 16, color: AppColors.primary),
+          const SizedBox(width: 8),
+          Text(
+            'Scrambling and uploading...',
+            style: TextStyle(fontSize: 13, color: AppColors.primary),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _rulesStrip() {
     return Material(
       key: const ValueKey('rules-strip'),
@@ -757,15 +984,34 @@ class _ChatScreenState extends State<ChatScreen> {
   /// with a send button that grows and takes the brand colour when there is
   /// something to send.
   Widget _composer(bool privateKeyboard) {
+    final canAttach = _store != null && _picker != null;
+    final canVoice = _store != null && _recorder != null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
       child: GlassPanel(
         radius: 28,
         padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
-        child: Row(
+        child: _recording
+            ? RecordingBar(
+                seconds: _recordSeconds,
+                onCancel: () => _finishRecording(send: false),
+                onSend: () => _finishRecording(send: true),
+              )
+            : Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            const SizedBox(width: 8),
+            if (canAttach)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: IconButton(
+                  key: const ValueKey('attach-button'),
+                  tooltip: 'Send a photo',
+                  icon: Icon(Icons.add_circle_outline, color: AppColors.muted),
+                  onPressed: _sending ? null : _attach,
+                ),
+              )
+            else
+              const SizedBox(width: 8),
             Expanded(
               child: TextField(
                 key: const ValueKey('message-field'),
@@ -808,6 +1054,17 @@ class _ChatScreenState extends State<ChatScreen> {
               valueListenable: _input,
               builder: (context, value, child) {
                 final ready = value.text.trim().isNotEmpty && !_sending;
+                if (canVoice && value.text.trim().isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: IconButton(
+                      key: const ValueKey('mic-button'),
+                      tooltip: 'Record a voice note',
+                      icon: Icon(Icons.mic_none, color: AppColors.primary),
+                      onPressed: _sending ? null : _startRecording,
+                    ),
+                  );
+                }
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 2),
                   child: AnimatedScale(

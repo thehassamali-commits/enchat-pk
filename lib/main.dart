@@ -31,6 +31,11 @@ import 'core/notifications/firebase_push_service.dart';
 import 'core/notifications/push_service.dart';
 import 'core/lock/panic_wiper.dart';
 import 'core/lock/screen_guard.dart';
+import 'core/media/device_media.dart';
+import 'core/media/device_media_impl.dart';
+import 'core/media/media_store.dart';
+import 'core/media/mock_media_store.dart';
+import 'core/media/supabase_media_store.dart';
 import 'core/lock/unlock_log.dart';
 import 'core/social/mock_social_repository.dart';
 import 'core/social/social_repository.dart';
@@ -78,6 +83,7 @@ Future<void> main() async {
   final ConnectRepository connectRepository;
   final SocialRepository socialRepository;
   final AccountRepository accountRepository;
+  final MediaStore mediaStore;
   E2eeService? e2ee;
   PushService? push;
   if (AppConfig.useSupabase) {
@@ -86,6 +92,10 @@ Future<void> main() async {
       publishableKey: AppConfig.supabaseAnonKey,
     );
     final client = Supabase.instance.client;
+    mediaStore = SupabaseMediaStore(
+      client,
+      currentUserId: () => client.auth.currentUser?.id,
+    );
 
     // End-to-end encryption. The private key stays in the phone's secure
     // storage; only the public key goes to the server.
@@ -118,7 +128,10 @@ Future<void> main() async {
       store: store,
       signOut: () => client.auth.signOut(scope: SignOutScope.global),
       clearVerified: verified.clearAll,
-      forgetKeys: service.forgetEverything,
+      forgetKeys: () {
+        service.forgetEverything();
+        mediaStore.clearCache();
+      },
     );
 
     // Publish my public key whenever someone is signed in (also at startup).
@@ -135,6 +148,7 @@ Future<void> main() async {
       unawaited(firebasePush.signedIn());
     }
     client.auth.onAuthStateChange.listen((state) {
+      if (state.session == null) mediaStore.clearCache();
       if (state.session != null) {
         unawaited(publishKey());
         unawaited(firebasePush.signedIn());
@@ -155,6 +169,7 @@ Future<void> main() async {
     accountRepository = SupabaseAccountRepository(client);
   } else {
     authRepository = MockAuthRepository();
+    mediaStore = MockMediaStore();
     final demoChats = MockChatRepository();
     chatRepository = demoChats;
     connectRepository = MockConnectRepository();
@@ -177,6 +192,10 @@ Future<void> main() async {
       socialRepository: socialRepository,
       accountRepository: accountRepository,
       photoPicker: ImagePickerPhotoPicker(),
+      mediaStore: mediaStore,
+      imagePicker: ImagePickerSource(),
+      voiceRecorder: RecordVoiceRecorder(),
+      voicePlayer: AudioplayersVoicePlayer(),
       pushService: push,
       protectionSettings: settings,
       prefs: prefs,
@@ -201,6 +220,10 @@ class EnchatApp extends StatelessWidget {
     this.socialRepository,
     this.accountRepository,
     this.photoPicker,
+    this.mediaStore,
+    this.imagePicker,
+    this.voiceRecorder,
+    this.voicePlayer,
     this.pushService,
     ProtectionSettings? protectionSettings,
     AppPrefs? prefs,
@@ -225,6 +248,13 @@ class EnchatApp extends StatelessWidget {
   final SocialRepository? socialRepository;
   final AccountRepository? accountRepository;
   final PhotoPicker? photoPicker;
+
+  /// Pictures and voice notes in chats. Null in tests that do not need them:
+  /// the chat then has no "+" and no microphone button.
+  final MediaStore? mediaStore;
+  final ImageSourcePicker? imagePicker;
+  final VoiceRecorder? voiceRecorder;
+  final VoicePlayer? voicePlayer;
 
   /// Phone notifications. Null in demo mode and tests.
   final PushService? pushService;
@@ -254,6 +284,14 @@ class EnchatApp extends StatelessWidget {
           Provider<AccountRepository>.value(value: accountRepository!),
         if (photoPicker != null)
           Provider<PhotoPicker>.value(value: photoPicker!),
+        if (mediaStore != null)
+          Provider<MediaStore?>.value(value: mediaStore),
+        if (imagePicker != null)
+          Provider<ImageSourcePicker?>.value(value: imagePicker),
+        if (voiceRecorder != null)
+          Provider<VoiceRecorder?>.value(value: voiceRecorder),
+        if (voicePlayer != null)
+          Provider<VoicePlayer?>.value(value: voicePlayer),
         if (pushService != null)
           ChangeNotifierProvider<PushService>.value(value: pushService!),
         Provider<E2eeService?>.value(value: e2ee),

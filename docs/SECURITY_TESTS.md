@@ -7,6 +7,7 @@ Run each, tick it, screenshot the result into `docs/evidence/chunk6/`.
 - [ ] TST-05 connect codes passes (10 checks)
 - [ ] TST-06 encryption and rules passes (12 checks)
 - [ ] TST-07 guess limit passes (7 checks)
+- [ ] TST-13 chat media storage passes (7 checks)
 - [ ] Supabase > Authentication > Policies: every table shows RLS enabled
       (`profiles`, `connections`, `messages`, `connect_codes`, `public_keys`, `code_failures`).
 
@@ -29,3 +30,14 @@ Run each, tick it, screenshot the result into `docs/evidence/chunk6/`.
       `https://<project>.supabase.co/rest/v1/messages?select=*` with only the publishable key
       (header `apikey`). Expected: permission denied / empty.
 - [ ] Same for `public_keys` and `connect_codes`: denied.
+
+## Pictures and voice notes (v1.7)
+- [ ] Supabase > Storage > `chat-media` is marked PRIVATE (not public).
+- [ ] Open the Storage bucket and download one uploaded file: it is unreadable
+      bytes (not a picture, not audio). The key is not on the server.
+- [ ] Account C (not in the chat) opens
+      `https://<project>.supabase.co/storage/v1/object/chat-media/<path>` with
+      its own login token: denied.
+- [ ] Send a photo with "open limit 1" or "disappear after reading": after it
+      is opened the message shows "disappeared" and the picture cannot be seen
+      again.
