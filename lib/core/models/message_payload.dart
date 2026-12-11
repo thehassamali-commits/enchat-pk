@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../media/media_ref.dart';
+
 /// A short quote of the message being answered ("reply to").
 class ReplyRef {
   const ReplyRef({
@@ -28,28 +30,32 @@ class ReplyRef {
   }
 }
 
-/// What is hidden inside the encrypted text of one message: the words, and
-/// optionally the quote of the message that is answered.
+/// What is hidden inside the encrypted text of one message: the words,
+/// optionally the quote of the message that is answered, and optionally an
+/// attachment (a picture or a voice note: where it is and its key).
 ///
 /// A plain message is stored as just its words (exactly like before, so old
 /// messages keep working). A reply is stored as a start mark (U+0001)
 /// followed by a small JSON. It is all inside the encryption, so the server
 /// never learns which message answers which.
 class MessagePayload {
-  const MessagePayload(this.text, [this.reply]);
+  const MessagePayload(this.text, [this.reply, this.media]);
 
   final String text;
   final ReplyRef? reply;
+  final MediaRef? media;
 
   static const String _mark = '\u0001';
 
   /// The text to encrypt.
-  static String encode(String text, ReplyRef? reply) {
-    if (reply == null) return text;
+  static String encode(String text, ReplyRef? reply, {MediaRef? media}) {
+    if (reply == null && media == null) return text;
     return _mark +
         jsonEncode({
           't': text,
-          'r': {'i': reply.id, 's': reply.snippet, 'a': reply.byAuthor},
+          if (reply != null)
+            'r': {'i': reply.id, 's': reply.snippet, 'a': reply.byAuthor},
+          if (media != null) 'm': media.toJson(),
         });
   }
 
@@ -69,6 +75,7 @@ class MessagePayload {
                 snippet: (r['s'] as String?) ?? '',
                 byAuthor: (r['a'] as bool?) ?? false,
               ),
+        MediaRef.fromJson(map['m']),
       );
     } catch (_) {
       return MessagePayload(raw.substring(1));

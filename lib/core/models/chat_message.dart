@@ -1,3 +1,4 @@
+import '../media/media_ref.dart';
 import 'message_payload.dart';
 import 'message_rules.dart';
 
@@ -45,6 +46,18 @@ class ChatMessage {
 
   /// Just the words, without the hidden quote data.
   String get shownText => payload.text;
+
+  /// The picture or voice note this message carries, if any.
+  MediaRef? get media => payload.media;
+
+  /// A short line for quotes: the words, or the kind of attachment.
+  String get preview {
+    final words = shownText;
+    if (words.isNotEmpty) return words;
+    final m = media;
+    if (m == null) return '';
+    return m.kind == MediaKind.image ? 'Photo' : 'Voice note';
+  }
 
   /// A message from the other person that is still sealed.
   /// (The sender always sees their own message.)

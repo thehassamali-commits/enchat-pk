@@ -3,7 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/glass.dart';
 import '../../app/theme.dart';
 import '../../core/format.dart';
+import '../../core/media/device_media.dart';
+import '../../core/media/media_ref.dart';
+import '../../core/media/media_store.dart';
 import '../../core/models/chat_message.dart';
+import 'media_widgets.dart';
 
 /// One message in the chat. My messages are blue on the right, the other
 /// person's are on the left. A sealed message from the other person shows a
@@ -25,6 +29,8 @@ class MessageBubble extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.onSwipeReply,
+    this.mediaStore,
+    this.voicePlayer,
   });
 
   final ChatMessage message;
@@ -52,6 +58,13 @@ class MessageBubble extends StatelessWidget {
 
   /// A swipe to the right: reply to this message.
   final VoidCallback? onSwipeReply;
+
+  /// Where pictures and voice notes are loaded from. Null: they are shown
+  /// as a short note (for example in screens that have no media support).
+  final MediaStore? mediaStore;
+
+  /// Plays voice notes (shared by the whole chat).
+  final VoicePlayer? voicePlayer;
 
   @override
   Widget build(BuildContext context) {
@@ -123,10 +136,16 @@ class MessageBubble extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (reply != null) _quote(reply.byAuthor == mine, reply.snippet, mine),
-          Text(
-            payload.text,
-            style: TextStyle(color: textColor, fontSize: 16, height: 1.3),
-          ),
+          if (payload.media != null)
+            _attachment(payload.media!, textColor, captionColor),
+          if (payload.text.isNotEmpty)
+            Padding(
+              padding: EdgeInsets.only(top: payload.media != null ? 6 : 0),
+              child: Text(
+                payload.text,
+                style: TextStyle(color: textColor, fontSize: 16, height: 1.3),
+              ),
+            ),
         ],
       );
     }
@@ -207,6 +226,38 @@ class MessageBubble extends StatelessWidget {
           child: bubble,
         ),
       ),
+    );
+  }
+
+  /// A picture or a voice note.
+  Widget _attachment(MediaRef ref, Color textColor, Color captionColor) {
+    final store = mediaStore;
+    if (store == null) {
+      return _note(
+        Icons.attachment,
+        ref.kind == MediaKind.image ? 'Photo' : 'Voice note',
+        captionColor,
+        italic: true,
+      );
+    }
+    if (ref.kind == MediaKind.image) {
+      return MediaImageView(
+        key: ValueKey('media-${message.id}'),
+        media: ref,
+        store: store,
+      );
+    }
+    final player = voicePlayer;
+    if (player == null) {
+      return _note(Icons.mic_none, 'Voice note', captionColor, italic: true);
+    }
+    return VoiceNoteView(
+      key: ValueKey('media-${message.id}'),
+      messageId: message.id,
+      media: ref,
+      store: store,
+      player: player,
+      color: message.fromMe ? Colors.white : AppColors.primary,
     );
   }
 

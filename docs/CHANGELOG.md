@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.7.0
+- Send photos (gallery or camera, with an optional caption) and voice notes
+  (up to 2 minutes). Tap "+" for a photo; tap the microphone (when the box is
+  empty) to record, then send or throw it away.
+- Pictures and voice notes are scrambled on the phone (AES-256-GCM, a new key
+  for every file) before they are uploaded. The key travels inside the
+  encrypted message, so Supabase cannot open a file. Message rules (sealed,
+  open limit, disappear after reading) work for them too.
+- "Delete for everyone" also removes the stored file.
+- New: migration `012_chat_media.sql` (private storage bucket + rules), test
+  `tst13_chat_media.sql`, packages `image_picker`, `record`, `audioplayers`,
+  `path_provider`, microphone permission.
+
 ## 1.6.1
 - Added a hint on the verify screen to check the Spam folder for the code.
 - Clearer verification email text.

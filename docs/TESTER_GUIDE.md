@@ -90,3 +90,14 @@ so use another phone's camera):
 - Allow notifications when Android asks. Close the app; ask a friend to message
   you: you should see "Enchat: New message". Tap it to open the app.
 - Settings > Notifications switch Off/On.
+
+## New in 1.7.0 (please test)
+- Tap the "+" next to the message box > Photo from gallery (or Take a photo).
+  Add a caption if you like and tap Send. Your friend sees the picture; tap it
+  to open it full screen and pinch to zoom.
+- When the message box is empty there is a microphone. Tap it (allow the
+  microphone the first time), speak, then tap the send arrow. Tap the bin to
+  throw the recording away. Your friend taps play to listen.
+- Try the message rules (the tune button) on a photo: for example "open limit 1".
+- Select your photo > Delete > Delete for everyone: it disappears for both.
+- If something fails, tell us the message the app shows.

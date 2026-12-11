@@ -1,3 +1,4 @@
+import '../media/media_ref.dart';
 import '../models/chat_message.dart';
 import '../models/conversation.dart';
 import '../models/message_payload.dart';
@@ -176,11 +177,18 @@ class MockChatRepository implements ChatRepository, ChatEraser {
     );
     _messages.putIfAbsent(conversationId, () => []).add(message);
     _conversations[index] = _conversations[index].copyWith(
-      lastMessage: MessagePayload.decode(clean).text,
+      lastMessage: _lastLine(MessagePayload.decode(clean)),
       lastActivity: now,
       unread: 0,
     );
     return message;
+  }
+
+  String _lastLine(MessagePayload payload) {
+    if (payload.text.isNotEmpty) return payload.text;
+    final media = payload.media;
+    if (media == null) return '';
+    return media.kind == MediaKind.image ? 'Photo' : 'Voice note';
   }
 
   @override

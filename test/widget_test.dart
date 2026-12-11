@@ -7,7 +7,8 @@ void main() {
     await tester.pumpWidget(
       EnchatApp(authRepository: MockAuthRepository(delay: Duration.zero)),
     );
-    await tester.pumpAndSettle();
+    // Splash contains a repeating floating animation, so settle cannot finish.
+    await tester.pump(const Duration(seconds: 1));
     // The splash screen shows the app name (Abdullah's screen replaces the stub).
     expect(find.byType(EnchatApp), findsOneWidget);
   });
