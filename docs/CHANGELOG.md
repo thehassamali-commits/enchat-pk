@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1
+- Added a hint on the verify screen to check the Spam folder for the code.
+- Clearer verification email text.
+
 ## 1.6.0
 - New glass look in light and dark mode: coloured backdrop, see-through cards,
   buttons and fields, floating bottom bar and message bar.

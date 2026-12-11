@@ -114,6 +114,14 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                     color: AppColors.muted,
                   ),
                 ),
+                const SizedBox(height: 16),
+                const InfoBanner(
+                  kind: BannerKind.info,
+                  key: Key('spam-hint'),
+                  text: 'Did not get it? Check your Spam or Junk folder. '
+                      'If it is there, tap "Not spam" so the next ones '
+                      'reach your inbox.',
+                ),
                 const SizedBox(height: 20),
                 AppTextField(
                   label: 'Code from the email',
