@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -8,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 /// Every animation is switched off when the phone asks for "remove
 /// animations" and inside `flutter test`, so tests never wait for them.
 class Motion {
-  static const bool _inTest = bool.fromEnvironment('FLUTTER_TEST');
+  static final bool _inTest = Platform.environment.containsKey('FLUTTER_TEST');
 
   /// True when animations must not run.
   static bool off(BuildContext context) =>
