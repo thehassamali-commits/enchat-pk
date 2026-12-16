@@ -14,6 +14,7 @@ import 'package:enchat_pk/core/models/message_rules.dart';
 import 'package:enchat_pk/features/chat/chat_screen.dart';
 import 'package:enchat_pk/features/chat/message_bubble.dart';
 import 'package:enchat_pk/features/protection/protection_settings.dart';
+import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -24,14 +25,6 @@ final Conversation _ayesha = Conversation(
   lastMessage: 'x',
   lastActivity: DateTime(2026, 11, 25, 12),
 );
-
-Future<void> _pumpUi(WidgetTester tester) async {
-  // ChatScreen polls periodically, so settling the full tree can never finish.
-  // Advance enough time for async actions and their animations to render.
-  for (var frame = 0; frame < 3; frame++) {
-    await tester.pump(const Duration(milliseconds: 100));
-  }
-}
 
 /// A real 1x1 picture, so the image widgets have valid bytes.
 final Uint8List _png = base64.decode(
@@ -103,11 +96,11 @@ class _FakePlayer extends ChangeNotifier implements VoicePlayer {
 
 class _Parts {
   _Parts()
-    : repo = MockChatRepository(delay: Duration.zero),
-      store = MockMediaStore(),
-      picker = _FakePicker(),
-      recorder = _FakeRecorder(),
-      player = _FakePlayer() {
+      : repo = MockChatRepository(delay: Duration.zero),
+        store = MockMediaStore(),
+        picker = _FakePicker(),
+        recorder = _FakeRecorder(),
+        player = _FakePlayer() {
     picker.result = PickedImage(bytes: _png, width: 1, height: 1);
     recorder.voice = RecordedVoice(
       bytes: Uint8List.fromList([1, 2, 3, 4]),
@@ -135,52 +128,51 @@ class _Parts {
           ListenableProvider<VoicePlayer?>.value(value: player),
         ],
       ],
-      child: MaterialApp(
-        home: ChatScreen(
-          conversation: _ayesha,
-          pollInterval: const Duration(days: 1),
-        ),
-      ),
+      child: MaterialApp(home: ChatScreen(conversation: _ayesha)),
     );
   }
 }
 
 Future<void> _sendPhoto(WidgetTester tester, String caption) async {
   await tester.tap(find.byKey(const ValueKey('attach-button')));
-  await _pumpUi(tester);
-  final gallery = find.byKey(const ValueKey('attach-gallery'));
-  tester.widget<ListTile>(gallery).onTap!();
-  await _pumpUi(tester);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('attach-gallery')));
+  await tester.pumpAndSettle();
   expect(find.text('Send this photo?'), findsOneWidget);
   await tester.enterText(find.byKey(const ValueKey('media-caption')), caption);
   await tester.tap(find.byKey(const ValueKey('media-send')));
-  await _pumpUi(tester);
+  await tester.pumpAndSettle();
+}
+
+/// The mock repository waits on real timers, so it must be read outside the
+/// test's fake clock (otherwise the test waits for ever).
+Future<List<ChatMessage>> _stored(WidgetTester tester, _Parts parts) async {
+  final list = await tester.runAsync(() => parts.repo.messages('c1'));
+  return list!;
 }
 
 Finder _voicePlay() => find.byWidgetPredicate((w) {
-  final key = w.key;
-  return key is ValueKey<String> && key.value.startsWith('voice-play-');
-});
+      final key = w.key;
+      return key is ValueKey<String> && key.value.startsWith('voice-play-');
+    });
 
 void main() {
-  testWidgets('without media support there is no plus and no microphone', (
-    tester,
-  ) async {
+  testWidgets('without media support there is no plus and no microphone',
+      (tester) async {
     final parts = _Parts();
     await tester.pumpWidget(parts.app(withMedia: false));
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('attach-button')), findsNothing);
     expect(find.byKey(const ValueKey('mic-button')), findsNothing);
     expect(find.byKey(const ValueKey('send-button')), findsOneWidget);
   });
 
-  testWidgets('an empty box shows the microphone, typing shows send', (
-    tester,
-  ) async {
+  testWidgets('an empty box shows the microphone, typing shows send',
+      (tester) async {
     final parts = _Parts();
     await tester.pumpWidget(parts.app());
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('mic-button')), findsOneWidget);
     expect(find.byKey(const ValueKey('send-button')), findsNothing);
@@ -194,7 +186,7 @@ void main() {
   testWidgets('a photo with a caption is uploaded and shown', (tester) async {
     final parts = _Parts();
     await tester.pumpWidget(parts.app());
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
 
     await _sendPhoto(tester, 'sunset');
 
@@ -204,8 +196,7 @@ void main() {
     expect(find.byKey(const ValueKey('image-open')), findsOneWidget);
 
     // The message that was stored carries the picture reference.
-    final messages = await tester.runAsync(() => parts.repo.messages('c1'));
-    final saved = messages!.last;
+    final saved = (await _stored(tester, parts)).last;
     expect(saved.media?.kind, MediaKind.image);
     expect(saved.shownText, 'sunset');
     expect(saved.media?.width, 1);
@@ -214,16 +205,15 @@ void main() {
   testWidgets('cancelling the photo dialog sends nothing', (tester) async {
     final parts = _Parts();
     await tester.pumpWidget(parts.app());
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('attach-button')));
-    await _pumpUi(tester);
-    final camera = find.byKey(const ValueKey('attach-camera'));
-    tester.widget<ListTile>(camera).onTap!();
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('attach-camera')));
+    await tester.pumpAndSettle();
     expect(parts.picker.last, ImageOrigin.camera);
     await tester.tap(find.text('Cancel'));
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
 
     expect(parts.store.count, 0);
     expect(find.byKey(const ValueKey('image-open')), findsNothing);
@@ -233,27 +223,25 @@ void main() {
     final parts = _Parts();
     parts.picker.failure = const ChatFailure('Could not open the camera.');
     await tester.pumpWidget(parts.app());
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('attach-button')));
-    await _pumpUi(tester);
-    final camera = find.byKey(const ValueKey('attach-camera'));
-    tester.widget<ListTile>(camera).onTap!();
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('attach-camera')));
+    await tester.pumpAndSettle();
 
     expect(find.text('Could not open the camera.'), findsOneWidget);
     expect(parts.store.count, 0);
   });
 
-  testWidgets('a voice note is recorded, sent and can be played', (
-    tester,
-  ) async {
+  testWidgets('a voice note is recorded, sent and can be played',
+      (tester) async {
     final parts = _Parts();
     await tester.pumpWidget(parts.app());
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('mic-button')));
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
     expect(parts.recorder.started, isTrue);
     expect(find.byKey(const ValueKey('record-time')), findsOneWidget);
     expect(find.byKey(const ValueKey('message-field')), findsNothing);
@@ -262,30 +250,29 @@ void main() {
     expect(find.text('0:03'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('record-send')));
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
 
     expect(parts.store.count, 1);
     expect(find.byKey(const ValueKey('message-field')), findsOneWidget);
-    final messages = await tester.runAsync(() => parts.repo.messages('c1'));
-    final saved = messages!.last;
+    final saved = (await _stored(tester, parts)).last;
     expect(saved.media?.kind, MediaKind.voice);
     expect(saved.media?.durationMs, 3000);
 
     expect(_voicePlay(), findsOneWidget);
     await tester.tap(_voicePlay());
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
     expect(parts.player.taps, [saved.id]);
   });
 
   testWidgets('throwing a recording away sends nothing', (tester) async {
     final parts = _Parts();
     await tester.pumpWidget(parts.app());
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('mic-button')));
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('record-cancel')));
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
 
     expect(parts.recorder.cancelled, isTrue);
     expect(parts.store.count, 0);
@@ -299,12 +286,12 @@ void main() {
       durationMs: 300,
     );
     await tester.pumpWidget(parts.app());
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('mic-button')));
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('record-send')));
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
 
     expect(find.text('That voice note was too short.'), findsOneWidget);
     expect(parts.store.count, 0);
@@ -314,39 +301,36 @@ void main() {
     final parts = _Parts();
     parts.recorder.allowed = false;
     await tester.pumpWidget(parts.app());
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('mic-button')));
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
 
     expect(find.textContaining('Allow the microphone'), findsOneWidget);
     expect(find.byKey(const ValueKey('record-time')), findsNothing);
   });
 
-  testWidgets('delete for everyone also removes the stored picture', (
-    tester,
-  ) async {
+  testWidgets('delete for everyone also removes the stored picture',
+      (tester) async {
     final parts = _Parts();
     await tester.pumpWidget(parts.app());
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
     await _sendPhoto(tester, 'bye');
     expect(parts.store.count, 1);
 
-    final messages = await tester.runAsync(() => parts.repo.messages('c1'));
-    final id = messages!.last.id;
+    final id = (await _stored(tester, parts)).last.id;
     await tester.longPress(find.byKey(ValueKey('bubble-$id')));
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('select-delete')));
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('delete-for-everyone')));
-    await _pumpUi(tester);
+    await tester.pumpAndSettle();
 
     expect(parts.store.count, 0);
   });
 
-  testWidgets('a bubble without media support names the attachment', (
-    tester,
-  ) async {
+  testWidgets('a bubble without media support names the attachment',
+      (tester) async {
     const ref = MediaRef(
       kind: MediaKind.voice,
       path: 'p',
@@ -363,9 +347,7 @@ void main() {
       rules: const MessageRules(),
     );
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: MessageBubble(message: message)),
-      ),
+      MaterialApp(home: Scaffold(body: MessageBubble(message: message))),
     );
     expect(find.text('Voice note'), findsOneWidget);
     expect(message.preview, 'Voice note');
