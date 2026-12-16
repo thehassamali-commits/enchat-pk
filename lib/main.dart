@@ -291,7 +291,7 @@ class EnchatApp extends StatelessWidget {
         if (voiceRecorder != null)
           Provider<VoiceRecorder?>.value(value: voiceRecorder),
         if (voicePlayer != null)
-          Provider<VoicePlayer?>.value(value: voicePlayer),
+          ListenableProvider<VoicePlayer?>.value(value: voicePlayer),
         if (pushService != null)
           ChangeNotifierProvider<PushService>.value(value: pushService!),
         Provider<E2eeService?>.value(value: e2ee),

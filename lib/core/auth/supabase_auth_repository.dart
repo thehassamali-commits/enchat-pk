@@ -56,11 +56,21 @@ class SupabaseAuthRepository implements AuthRepository {
     required String handle,
   }) async {
     try {
-      await _client.auth.signUp(
+      final result = await _client.auth.signUp(
         email: email.trim(),
         password: password,
         data: {'handle': handle.trim().toLowerCase()},
       );
+      // When the email already has an account, the server does not say so
+      // (to protect privacy) but it returns a user with no identities.
+      // Without this check the app would move on to the code screen and
+      // the code would never come.
+      final identities = result.user?.identities;
+      if (identities != null && identities.isEmpty) {
+        throw const AuthFailure(
+          'This email already has an account. Log in instead.',
+        );
+      }
     } on AuthException catch (e) {
       throw AuthFailure(_friendly(e));
     }

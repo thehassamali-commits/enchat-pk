@@ -19,9 +19,13 @@ Widget _app() {
   );
 }
 
-Future<void> _fill(WidgetTester tester, String handle) async {
+Future<void> _fill(
+  WidgetTester tester,
+  String handle, {
+  String email = 'user@example.com',
+}) async {
   final fields = find.byType(TextFormField);
-  await tester.enterText(fields.at(0), 'user@example.com');
+  await tester.enterText(fields.at(0), email);
   await tester.enterText(fields.at(1), 'password123');
   await tester.enterText(fields.at(2), handle);
 }
@@ -65,5 +69,20 @@ void main() {
     await _tapCreate(tester);
 
     expect(find.text('CHATS'), findsOneWidget);
+  });
+
+  testWidgets('an email that already has an account is refused',
+      (tester) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    await _fill(tester, 'brand_new_user', email: 'taken@example.com');
+    await _tapCreate(tester);
+
+    expect(
+      find.text('This email already has an account. Log in instead.'),
+      findsOneWidget,
+    );
+    expect(find.text('CHATS'), findsNothing);
   });
 }

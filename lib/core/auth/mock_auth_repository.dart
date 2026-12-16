@@ -4,6 +4,7 @@ import 'auth_repository.dart';
 
 /// A fake backend for building screens and for tests.
 /// Taken handles: hassam, abdullah, fawad, admin.
+/// Taken email: taken@example.com
 /// To test a failed log in, use the password  wrongpassword1
 class MockAuthRepository implements AuthRepository {
   MockAuthRepository({
@@ -24,6 +25,9 @@ class MockAuthRepository implements AuthRepository {
   String? _handle;
   bool _needsHandle = false;
   final StreamController<void> _google = StreamController<void>.broadcast();
+
+  /// Emails that already have an account (for tests): taken@example.com
+  static const Set<String> _takenEmails = {'taken@example.com'};
 
   static const Set<String> _takenHandles = {
     'hassam',
@@ -54,6 +58,11 @@ class MockAuthRepository implements AuthRepository {
     required String handle,
   }) async {
     await Future<void>.delayed(delay);
+    if (_takenEmails.contains(email.trim().toLowerCase())) {
+      throw const AuthFailure(
+        'This email already has an account. Log in instead.',
+      );
+    }
     if (requireEmailCode) {
       _pendingEmail = email.trim();
       _pendingHandle = handle.trim().toLowerCase();

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.1
+- Fix: signing up with an email that already has an account is now refused with
+  "This email already has an account. Log in instead." (before, the app went to
+  the code screen and no code came).
+- Play Store files: `docs/PLAY_STORE.md` (step-by-step guide),
+  `docs/play/` (listing text, icon 512, feature graphic), privacy policy and
+  account deletion web pages (`docs/privacy-policy.html`, `docs/delete-account.html`).
+
 ## 1.7.0
 - Send photos (gallery or camera, with an optional caption) and voice notes
   (up to 2 minutes). Tap "+" for a photo; tap the microphone (when the box is

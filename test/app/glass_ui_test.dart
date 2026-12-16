@@ -10,11 +10,14 @@ Widget _app(Widget home, {AppPalette palette = AppPalette.light}) =>
     MaterialApp(theme: buildTheme(palette), home: home);
 
 void main() {
-  testWidgets('a glass screen draws the backdrop once, also when nested', (
-    tester,
-  ) async {
+  testWidgets('a glass screen draws the backdrop once, also when nested',
+      (tester) async {
     await tester.pumpWidget(
-      _app(const GlassScaffold(body: GlassScaffold(body: Text('inside')))),
+      _app(
+        const GlassScaffold(
+          body: GlassScaffold(body: Text('inside')),
+        ),
+      ),
     );
     expect(find.text('inside'), findsOneWidget);
     expect(find.byType(AuroraBackground), findsOneWidget);
@@ -45,18 +48,18 @@ void main() {
     }
   });
 
-  testWidgets('a screen with its own colour skips the backdrop', (
-    tester,
-  ) async {
+  testWidgets('a screen with its own colour skips the backdrop',
+      (tester) async {
     await tester.pumpWidget(
-      _app(const GlassScaffold(backgroundColor: Colors.black, body: Text('x'))),
+      _app(
+        const GlassScaffold(backgroundColor: Colors.black, body: Text('x')),
+      ),
     );
     expect(find.byType(AuroraBackground), findsNothing);
   });
 
-  testWidgets('the primary button taps, and is off while loading', (
-    tester,
-  ) async {
+  testWidgets('the primary button taps, and is off while loading',
+      (tester) async {
     var taps = 0;
     await tester.pumpWidget(
       _app(
@@ -64,19 +67,14 @@ void main() {
           body: Column(
             children: [
               PrimaryButton(label: 'Go', onPressed: () => taps++),
-              PrimaryButton(
-                label: 'Busy',
-                onPressed: () => taps += 10,
-                loading: true,
-              ),
+              PrimaryButton(label: 'Busy', onPressed: () => taps += 10, loading: true),
             ],
           ),
         ),
       ),
     );
     await tester.tap(find.text('Go'));
-    // The loading button owns an indeterminate spinner, so the tree never
-    // fully settles while it is mounted.
+    // The spinner never stops, so pump a fixed time instead of settling.
     await tester.pump(const Duration(milliseconds: 300));
     expect(taps, 1);
     // While loading the label is replaced by a spinner and taps do nothing.
@@ -86,15 +84,9 @@ void main() {
 
   testWidgets('Pressable shrinks to 0.97 while pressed', (tester) async {
     await tester.pumpWidget(
-      _app(
-        const Scaffold(
-          body: Center(child: Pressable(child: Text('tap'))),
-        ),
-      ),
+      _app(const Scaffold(body: Center(child: Pressable(child: Text('tap'))))),
     );
-    final gesture = await tester.startGesture(
-      tester.getCenter(find.text('tap')),
-    );
+    final gesture = await tester.startGesture(tester.getCenter(find.text('tap')));
     await tester.pump(const Duration(milliseconds: 200));
     expect(
       tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale,
@@ -102,20 +94,22 @@ void main() {
     );
     await gesture.up();
     await tester.pump(const Duration(milliseconds: 200));
-    expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 1.0);
+    expect(
+      tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale,
+      1.0,
+    );
   });
 
-  testWidgets('the sign in overlay shows its words and then Welcome', (
-    tester,
-  ) async {
+  testWidgets('the sign in overlay shows its words and then Welcome',
+      (tester) async {
     await tester.pumpWidget(_app(const Scaffold(body: SignInOverlay())));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     expect(find.text('Signing you in...'), findsOneWidget);
 
     await tester.pumpWidget(
       _app(const Scaffold(body: SignInOverlay(success: true))),
     );
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
     expect(find.text('Welcome!'), findsOneWidget);
     expect(find.byIcon(Icons.check), findsOneWidget);
   });
@@ -149,8 +143,7 @@ void main() {
         ),
       ),
     );
-    // Floating and Pulse repeat forever; advance through the one-shot count-up.
-    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pumpAndSettle();
     expect(find.text('7'), findsOneWidget);
     expect(find.text('s'), findsOneWidget);
   });
