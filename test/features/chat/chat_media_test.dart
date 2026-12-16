@@ -14,7 +14,6 @@ import 'package:enchat_pk/core/models/message_rules.dart';
 import 'package:enchat_pk/features/chat/chat_screen.dart';
 import 'package:enchat_pk/features/chat/message_bubble.dart';
 import 'package:enchat_pk/features/protection/protection_settings.dart';
-import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
