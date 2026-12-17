@@ -39,7 +39,7 @@ Enchat was built as a student project at the University of Chakwal.
 ## Category and tags
 - App category: Communication
 - Tags: Messaging, Privacy and security
-- Contact email: YOUR_EMAIL_HERE
+- Contact email: thehassamali.work@gmail.com
 - Website: https://thehassamali-commits.github.io/enchat-pk/
 - Privacy policy URL: https://thehassamali-commits.github.io/enchat-pk/privacy-policy.html
 - Account deletion URL: https://thehassamali-commits.github.io/enchat-pk/delete-account.html
