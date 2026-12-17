@@ -1,4 +1,4 @@
-package pk.enchat.enchat_pk
+package com.zeenix.enchat
 
 import android.os.Build
 import android.os.Bundle
